@@ -49,11 +49,12 @@ const serviceIcons = {
 
 
 // PAS TOUCHER PARTIE AU DESSUS OMFG
-let fuelType = localStorage.getItem('preferredFuel') || 'SP95';
+let fuelType = localStorage.getItem('preferredFuel') || 'E10';
 const fuelSelect = document.getElementById("fuelSelect");
 
 if (fuelSelect) {
-    fuelSelect.value = fuelType
+    fuelSelect.value = fuelType;
+    if(!fuelSelect.value){fuelType="E10";fuelSelect.value=fuelType;}
     fuelSelect.addEventListener("change", () => {
         fuelType = fuelSelect.value;
         trackEvent("fuelChange", { fuel: fuelType });
@@ -85,7 +86,7 @@ async function fetchZonePrices(zoneType = 'region', fuel = 'SP95') {
   return await res.json();
 }
 
-let overviewRevision=0;
+let overviewRevision=0,currentRecap=null;
 async function loadOverviewData() {
   const revision=++overviewRevision, summary=document.getElementById("summaryBox"), chart=document.getElementById("pricePlot");
   const status=document.getElementById("overviewStatus"), retry=document.getElementById("overviewRetry");
@@ -96,113 +97,77 @@ async function loadOverviewData() {
       fetchZonePrices(currentZoneType, currentFuel)
     ]);
     if(revision!==overviewRevision)return;
-    window.globalMinPrice = Math.min(...priceZones.map(z => z.valeur));
-    window.globalMaxPrice = Math.max(...priceZones.map(z => z.valeur));
+    const values=priceZones.map(z=>z.valeur).filter(Number.isFinite);
+    window.globalMinPrice = values.length?Math.min(...values):null;
+    window.globalMaxPrice = values.length?Math.max(...values):null;
 
 
     updateSummary(recapData);
-    updatePriceGraph(recapData);
+    await updatePriceGraph(recapData);
+    if(revision!==overviewRevision)return;
+    currentRecap=recapData;
+    updateHistoryDates(recapData);
     updateStationDetails(recapData);
-    await updateMap(priceZones);
+    await updateMap(priceZones,revision);
+    if(revision!==overviewRevision)return;
 
     document.getElementById("selectedZoneTitle").textContent = currentSelectedZone === "france" ? "France" : currentSelectedZone;
   } catch (err) {
-    if(revision===overviewRevision){status.textContent="Statistiques momentanément indisponibles.";status.hidden=false;retry.hidden=false;}
+    if(revision===overviewRevision){status.textContent=currentRecap?"Statistiques momentanément indisponibles. Dernières données chargées affichées.":"Statistiques momentanément indisponibles.";status.hidden=false;retry.hidden=false;}
   } finally { if(revision===overviewRevision){summary.setAttribute("aria-busy","false");chart.setAttribute("aria-busy","false");} }
 }
 
 function updateSummary(data) {
-  document.getElementById("stat-stations").textContent = data.station_count ?? '–';
-  document.getElementById("stat-avg-price").textContent = Number.isFinite(data.avg_price?.at(-1)) ? data.avg_price.at(-1).toFixed(3) + " €" : "—";
+  document.getElementById("stat-stations").textContent = Number.isFinite(data.station_count)?data.station_count.toLocaleString("fr-FR"):"–";
+  document.getElementById("stat-avg-price").textContent = Number.isFinite(data.avg_price?.at(-1)) ? data.avg_price.at(-1).toLocaleString("fr-FR",{minimumFractionDigits:3,maximumFractionDigits:3}) + " €" : "—";
   document.getElementById("stat-economic").textContent = data.cheapest_ville ?? '–';
 }
 
-function updatePriceGraph(data) {
-  if (!data || !data.date) return;
-
-  const dates = data.date;
-  const min = data.min_price;
-  const avg = data.avg_price;
-  const max = data.max_price;
-
-  Plotly.newPlot("pricePlot", [
-    // Max line (trace 1)
-    {
-      x: dates,
-      y: max,
-      mode: "lines",
-      name: "Prix maximum",
-      line: { color: "#f44336", shape: "spline" },
-      fill: null
-    },
-    // Avg line + fill to Max (trace 2)
-    {
-      x: dates,
-      y: avg,
-      mode: "lines",
-      name: "Prix moyen",
-      line: { color: "#2196f3", shape: "spline" },
-      fill: "tonexty",
-      fillcolor: "rgba(244, 67, 54, 0.2)"
-    },
-    // Min line + fill to Avg (trace 3)
-    {
-      x: dates,
-      y: min,
-      mode: "lines",
-      name: "Prix minimum",
-      line: { color: "#4caf50", shape: "spline" },
-      fill: "tonexty",
-      fillcolor: "rgba(76, 175, 80, 0.2)"
-    }
-  ], {
-    hovermode: 'x unified',
-    margin: { t: 30, l: 40, r: 20, b: 40 },
-    yaxis: { title: "Prix (€)", gridcolor: "#ccc", range: [0, 2.5]},
-    xaxis: { title: "Date", gridcolor: "#eee" },
-    paper_bgcolor: "rgba(0,0,0,0)",
-    plot_bgcolor: "rgba(0,0,0,0)",
-    legend: { x: 0, y: 1.2, orientation: "h" },
-    font: { color: textColor }
-  }, {
-    responsive: true,
-    displayModeBar: false,
-    displaylogo: false
-  });
-
-  const graph = document.getElementById('pricePlot');
-
-  graph.on('plotly_click', function(eventData) {
-    const pointIndex = eventData.points[0].pointIndex;
-    updateStationDetails(data, pointIndex);
+function formatPrice(value) {return Number.isFinite(value)?value.toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' €':'–';}
+function themeToken(name){return getComputedStyle(document.body).getPropertyValue(name).trim();}
+async function updatePriceGraph(data) {
+  const graph=document.getElementById('pricePlot');
+  if (!data || !Array.isArray(data.date) || !data.date.length) {
+    if(graph.data)Plotly.purge(graph);
+    graph.textContent='Aucun historique disponible pour cette zone.';return;
+  }
+  if(!graph.data)graph.textContent='';
+  const dates=data.date;
+  const color={min:themeToken('--cheap'),avg:themeToken('--normal'),max:themeToken('--expensive')};
+  const lines=[['max_price','Maximum',color.max],['avg_price','Moyenne',color.avg],['min_price','Minimum',color.min]].map(([key,name,c])=>({x:dates,y:data[key],name,mode:'lines+markers',line:{color:c,width:2.5,shape:'linear'},marker:{size:4},hovertemplate:'%{y:.3f} €/L<extra>'+name+'</extra>'}));
+  await Plotly.react(graph,lines,{
+    hovermode:'x unified',margin:{t:8,l:43,r:12,b:33},showlegend:false,
+    yaxis:{gridcolor:themeToken('--grid'),range:[0,2.5],ticksuffix:' €',tickfont:{size:11},fixedrange:true},
+    xaxis:{gridcolor:themeToken('--grid'),tickformat:'%d/%m',nticks:5,tickfont:{size:11},fixedrange:true},
+    paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:themeToken('--map-ink'),family:'Inter, sans-serif',size:12},
+    hoverlabel:{bgcolor:themeToken('--map-surface'),bordercolor:themeToken('--grid'),font:{color:themeToken('--map-ink')}}
+  },{responsive:true,displayModeBar:false,displaylogo:false});
+  graph.removeAllListeners?.('plotly_click');
+  graph.on('plotly_click',event=>{
+    const index=event.points[0]?.pointIndex;if(!Number.isInteger(index))return;
+    document.getElementById('historyDate').value=String(index);updateStationDetails(data,index);
   });
 }
-
-function updateStationDetails(data, day = -1) {
-  const lastDate = data.date?.at(day);
-  const historyToday = data.history?.[lastDate];
-
-  if (!historyToday) return;
-
-  // Station la moins chère
-  const min = historyToday.min;
-  document.getElementById("moins").innerHTML = `
-    <div class="box-title"><h2>Station la moins chère</h2></div>
-    <div class="param adresse">${min?.adresse ?? '–'}, ${min?.ville ?? '–'}</div>
-    <div class="param">${min?.prix?.toFixed(3) ?? '–'}€</div>
-    <div class="param station-services">${parseServices(min?.services)}</div>
-  `;
-
-  // Station la plus chère
-  const max = historyToday.max;
-  document.getElementById("plus").innerHTML = `
-    <div class="box-title"><h2>Station la plus chère</h2></div>
-    <div class="param adresse">${max?.adresse ?? '–'}, ${max?.ville ?? '–'}</div>
-    <div class="param">${max?.prix?.toFixed(3) ?? '–'}€</div>
-    <div class="param station-services">${parseServices(max?.services)}</div>
-  `;
+function dateLabel(date){const d=new Date(date);return Number.isNaN(d.getTime())?String(date||''):d.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});}
+function updateHistoryDates(data){
+  const select=document.getElementById('historyDate');select.replaceChildren();
+  (data.date||[]).forEach((date,index)=>select.append(new Option(dateLabel(date),String(index))));
+  if(select.options.length)select.selectedIndex=select.options.length-1;
+  else select.append(new Option('Aucun relevé','-1'));
+  select.disabled=!data.date?.length;
 }
-
+function updateStationDetails(data, day=-1){
+  const lastDate=data.date?.at(day),history=data.history?.[lastDate];
+  document.getElementById('extremeDate').textContent=lastDate?dateLabel(lastDate):'';
+  for(const [id,title,record] of [['moins','Station la moins chère',history?.min],['plus','Station la plus chère',history?.max]]){
+    const box=document.getElementById(id);box.replaceChildren();
+    const h=document.createElement('h3');h.textContent=title;
+    const price=document.createElement('div');price.className='extreme-price';price.textContent=formatPrice(record?.prix);
+    const addr=document.createElement('p');addr.className='address muted';addr.textContent=[record?.adresse,record?.ville].filter(Boolean).join(', ')||'Aucune donnée pour cette date.';
+    box.append(h,price,addr);
+    const services=document.createElement('div');services.className='station-services';services.innerHTML=parseServices(record?.services);if(services.childElementCount)box.append(services);
+  }
+}
 function parseServices(serviceStr) {
   try {
     const parsed = JSON.parse(serviceStr);
@@ -210,13 +175,13 @@ function parseServices(serviceStr) {
 
     return servicesArray.map(s => {
       const icon = serviceIcons[s];
-      const safeLabel = (s ?? '').replace(/"/g, '&quot;');
+      const safeLabel = String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
       if (!icon) return '';
 
       return `
-        <div class="service-icon tooltip" title="${safeLabel}" data-label="${safeLabel}">
+        <div class="service-icon" title="${safeLabel}" aria-label="${safeLabel}">
           <i class="fas ${icon}"></i>
-          <div class="tooltiptext">${safeLabel}</div>
+
         </div>
       `;
     }).join('');
@@ -234,32 +199,32 @@ function createMap() {
   map = L.map('statMap', {
     center: [46.5, 2.5], // Centre France
     zoom: 5,
-    minZoom: 5,
+    minZoom: 4,
     maxBounds: [[41, -5], [51.5, 10]],
     maxBoundsViscosity: 1.0,
     zoomControl: false,
+    scrollWheelZoom:false,
+    zoomAnimation:!matchMedia('(prefers-reduced-motion: reduce)').matches,
     attributionControl: true
   });
 
   window.FuelMapProvider.add(map);
+  L.control.zoom({position:"topright"}).addTo(map);
+  map.fitBounds([[41.3,-5.1],[51.2,9.7]],{padding:[12,12],animate:false});
 }
 
-async function loadGeoJson(type) {
-  if (geoLayer) {
-    map.removeLayer(geoLayer);
-  }
-
-  const file = type === "region" ? "/static/regions.geojson" : "/static/departements.geojson";
-
-  const res = await fetch(file);
-  const geojson = await res.json();
-
-  geoLayer = L.geoJSON(geojson, {
-    style: styleFeature,
-    onEachFeature: onEachFeature
-  }).addTo(map);
+async function loadGeoJson(type,revision) {
+  const file=type==='region'?'/static/regions.geojson':'/static/departements.geojson';
+  const res=await fetch(file);if(!res.ok)throw new Error('Données géographiques indisponibles');
+  const geojson=await res.json();if(revision!==overviewRevision)return;
+  if(geoLayer)map.removeLayer(geoLayer);
+  geoLayer=L.geoJSON(geojson,{style:styleFeature,onEachFeature}).addTo(map);
+  const select=document.getElementById('zoneSelect');
+  select.replaceChildren(new Option('France entière','france'));
+  const names=[...new Set(geojson.features.map(f=>f.properties.nom).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  names.forEach(name=>select.append(new Option(name,name)));
+  select.value=currentSelectedZone;
 }
-
 function styleFeature(feature) {
   const name = feature.properties.nom; // On suppose propriété 'nom'
   const matching = priceZones.find(p => p.nom === name);
@@ -267,37 +232,24 @@ function styleFeature(feature) {
 
   return {
     fillColor: getColor(value),
-    weight: 1,
     opacity: 1,
-    color: 'white',
-    dashArray: '3',
-    fillOpacity: 0.7
+    color: currentSelectedZone===name?'#193e48':'#fff',
+    weight: currentSelectedZone===name?2.5:1,
+    fillOpacity: 0.64
   };
 }
 
 function getColor(price) {
-    if (!window.globalMinPrice || !window.globalMaxPrice || window.globalMinPrice === window.globalMaxPrice) {
-        return '#888';
-    }
-    const ratio = Math.min(Math.max((price - window.globalMinPrice) / (window.globalMaxPrice - window.globalMinPrice), 0), 1);
-
-    let r, g;
-    if (ratio < 0.5) {
-        r = Math.floor(255 * (ratio * 2));
-        g = 255;
-    } else {
-        r = 255;
-        g = Math.floor(255 * (1 - (ratio - 0.5) * 2));
-    }
-
-    return `rgb(${r},${g},80)`;
+    if(!Number.isFinite(price)||!Number.isFinite(window.globalMinPrice)||!Number.isFinite(window.globalMaxPrice))return '#89989c';
+    if(window.globalMinPrice===window.globalMaxPrice)return '#254c91';
+    const ratio=(price-window.globalMinPrice)/(window.globalMaxPrice-window.globalMinPrice);
+    return ratio<1/3?'#087f4f':ratio>2/3?'#c63842':'#254c91';
 }
-
 function onEachFeature(feature, layer) {
   const name = feature.properties.nom;
   const matching = priceZones.find(p => p.nom === name);
 
-  layer.bindTooltip(`${name}<br>${matching ? matching.valeur.toFixed(3) + "€" : '–'}`, { sticky: true });
+  const tooltip=document.createElement('span');tooltip.textContent=`${name} · ${formatPrice(matching?.valeur)}`;layer.bindTooltip(tooltip,{sticky:true});
 
   layer.on({
     click: () => {
@@ -307,14 +259,18 @@ function onEachFeature(feature, layer) {
   });
 }
 
-async function updateMap(zones) {
+async function updateMap(zones,revision) {
   priceZones = zones; // Stockage global
-  await loadGeoJson(currentZoneType);
+  await loadGeoJson(currentZoneType,revision);
 }
 
 createMap()
 
 // Filtres
+const zoneSelect=document.getElementById('zoneSelect');
+zoneSelect.addEventListener('change',()=>{currentSelectedZone=zoneSelect.value;loadOverviewData();});
+document.getElementById('historyDate').addEventListener('change',event=>{if(currentRecap)updateStationDetails(currentRecap,Number(event.target.value));});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(currentRecap)updatePriceGraph(currentRecap);});
 document.getElementById("fuelSelect").addEventListener("change", e => {
   currentFuel = e.target.value;
   loadOverviewData();
@@ -334,4 +290,4 @@ document.getElementById("departementButton").addEventListener("click", () => {
 
 // Démarrage
 document.getElementById("overviewRetry").addEventListener("click",loadOverviewData);
-window.addEventListener("load", loadOverviewData);
+loadOverviewData();

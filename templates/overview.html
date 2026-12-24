@@ -8,7 +8,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-    <link rel="stylesheet" href="/static/css/style.css" />
     <link rel="manifest" href="/static/manifest.json?v=2">
     <link rel="apple-touch-icon" href="/static/img/icons/apple-icon-180x180.png">
     <meta name="theme-color" content="#f4f5f6" id="theme-color-meta">
@@ -19,85 +18,59 @@
 <!-- PUBLIC_METADATA -->
 <!-- PUBLIC_MAP_CONFIG -->
 <link rel="stylesheet" href="/static/css/finalization.css?v=1">
+<link rel="stylesheet" href="/static/css/public-pages.css?v=1">
 </head>
-<body class="overview">
-<header>
-    <div id="floatingHeader">
-        <a href="/" class="nav-link">Carte</a>
-        <a href="/overview" class="nav-link current">Stats</a>
-        <a href="/about" class="nav-link">À propos</a>
-    </div>
+<body class="overview public-page">
+<header class="public-header">
+  <a class="public-brand" href="/" aria-label="Fuellytics - carte"><img src="/static/img/fuellytics_name.svg" alt="Fuellytics" width="130" height="38"></a>
+  <nav class="public-nav" aria-label="Navigation principale">
+    <a href="/">Carte</a><a href="/overview" aria-current="page">Stats</a><a href="/about">À propos</a>
+  </nav>
 </header>
-<div id="main">
-    <div class="overview-container"><p id="overviewStatus" role="status" hidden></p><button id="overviewRetry" type="button" hidden>Réessayer</button>
-        <h1>Vue d’ensemble des prix des carburants - <span id="selectedZoneTitle">France</span></h1>
-        <p><a href="/prix-carburant">Voir les prix par ville</a></p>
-
-        <div class="row">
-            <div class="mapbox box">
-                <div id="filters">
-                    <button id="regionButton" type="button" aria-pressed="true">Région</button>
-                    <button id="departementButton" type="button" aria-pressed="false">Département</button>
-                    <select id="fuelSelect" aria-label="Carburant">
-                        <option value="SP98">SP98</option>
-                        <option value="Gazole">Gazole</option>
-                        <option value="E10">E10</option>
-                        <option value="SP95">SP95</option>
-                        <option value="E85">E85</option>
-                        <option value="GPLc">GPLc</option>
-                    </select>
-                </div>
-                <div id="statMap"></div>
-                <div id="plotInfo-map" class="info tooltip">
-                    <i class="fas fa-info"></i>
-                    <div class="tooltiptext">On retrouve les différentes région ou département de la France, il est possible d'observer le prix moyen dans ces derniers et de sélectionner une zone pour avoir plus d'information dessus dans les autres graphiques.</div>
-                </div>
-            </div>
-            <div id="summaryBox" aria-busy="true">
-                <div class="stat box">
-                    <div class="label">Nombre de stations</div>
-                    <div id="stat-stations">—</div>
-                </div>
-                <div class="stat box">
-                    <div class="label">Prix Moyen</div>
-                    <div id="stat-avg-price">—</div>
-                </div>
-                <div class="stat box">
-                    <div class="label">Ville la moins chère</div>
-                    <div id="stat-economic">—</div>
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="box plot">
-                <div class="box-title"><h2>Evolution des prix</h2></div>
-                <div id="pricePlot" aria-busy="true" class="chart-loading"></div>
-                <div id="plotInfo" class="info tooltip">
-                    <i class="fas fa-info"></i>
-                    <div class="tooltiptext">Ce graphique montre l'évolution des prix sur la dernière semaine dans la zone sélectionnée. Il est possible de sélectionner une date pour avoir plus d'information dessus.</div>
-                </div>
-            </div>
-
-
-
-            <div id="stations" class="box">
-                <div id="moins" class="">
-                    <div class="box-title"><h2>Station la moins chère</h2></div>
-                </div>
-                <div id="plus" class="">
-                    <div class="box-title"><h2>Station la plus chère</h2></div>
-                </div>
-            </div>
-        </div>
+<main class="public-main stats-main">
+  <section class="page-intro">
+    <div><p class="eyebrow">PRIX DES CARBURANTS</p><h1>Statistiques</h1><p class="intro-copy">Comparez les prix et leur évolution sur le territoire.</p></div>
+    <a class="quiet-link" href="/prix-carburant">Prix par ville <span aria-hidden="true">↗</span></a>
+  </section>
+  <section class="surface stats-context" aria-label="Filtres statistiques">
+    <div id="filters" class="stats-filters">
+      <label class="field"><span>Carburant</span><select id="fuelSelect" aria-label="Carburant"><option value="SP98">SP98</option><option value="Gazole">Gazole</option><option value="E10">E10</option><option value="SP95">SP95</option><option value="E85">E85</option><option value="GPLc">GPLc</option></select></label>
+      <div class="field"><span>Découpage</span><div class="segmented" role="group" aria-label="Découpage géographique"><button id="regionButton" type="button" aria-pressed="true">Région</button><button id="departementButton" type="button" aria-pressed="false">Département</button></div></div>
+      <label class="field zone-field"><span>Zone</span><select id="zoneSelect" aria-label="Zone géographique"><option value="france">France entière</option></select></label>
     </div>
-
-
-
-</div>
+  </section>
+  <div class="stats-error" role="group" aria-label="État des statistiques"><p id="overviewStatus" role="status" hidden></p><button id="overviewRetry" class="secondary-button" type="button" hidden>Réessayer</button></div>
+  <section class="stats-summary" aria-labelledby="selectedZoneTitle">
+    <div class="section-heading"><h2 id="selectedZoneTitle">France</h2><span class="muted">Dernier relevé disponible</span></div>
+    <div id="summaryBox" aria-busy="true">
+      <div class="stat surface primary-stat"><div class="label">Prix moyen</div><div id="stat-avg-price">–</div></div>
+      <div class="stat surface"><div class="label">Stations</div><div id="stat-stations">–</div></div>
+      <div class="stat surface city-stat"><div class="label">Ville la moins chère</div><div id="stat-economic">–</div></div>
+    </div>
+  </section>
+  <div class="stats-visuals">
+    <section class="surface stats-card map-card" aria-labelledby="mapTitle">
+      <div class="card-head"><div><h2 id="mapTitle">Carte des prix</h2><p class="muted">Sélectionnez une zone pour l'explorer.</p></div></div>
+      <div id="statMap" aria-label="Carte interactive des prix par zone"></div>
+      <div class="map-key" aria-label="Légende des prix"><span><i class="cheap"></i>Bas</span><span><i class="normal"></i>Moyen</span><span><i class="expensive"></i>Élevé</span><span><i class="no-data"></i>Sans donnée</span></div>
+    </section>
+    <section class="surface stats-card chart-card" aria-labelledby="chartTitle">
+      <div class="card-head"><div><h2 id="chartTitle">Évolution des prix</h2><p class="muted">Les 7 derniers jours · €/L</p></div></div>
+      <div class="chart-key" aria-hidden="true"><span><i class="cheap"></i>Minimum</span><span><i class="normal"></i>Moyenne</span><span><i class="expensive"></i>Maximum</span></div>
+      <div id="pricePlot" aria-busy="true" class="chart-loading" aria-label="Graphique de l'évolution des prix"></div>
+      <p class="chart-note">Sélectionnez une date sur le graphique ou ci-dessous.</p>
+      <label class="field date-field"><span>Relevé de référence</span><select id="historyDate" aria-label="Date du relevé"><option value="-1">Dernier relevé</option></select></label>
+    </section>
+  </div>
+  <section class="stats-extremes" aria-label="Stations extrêmes"><div class="section-heading"><h2>Les écarts de prix</h2><span id="extremeDate" class="muted"></span></div>
+    <div id="stations"><article id="moins" class="surface extreme-card low"><h3>Station la moins chère</h3><div class="extreme-price">–</div><p class="muted">En attente des données</p></article><article id="plus" class="surface extreme-card high"><h3>Station la plus chère</h3><div class="extreme-price">–</div><p class="muted">En attente des données</p></article></div>
+  </section>
+  <footer class="public-footer"><a href="/about">Sources et méthode</a><a href="/">Retour à la carte →</a></footer>
+</main>
 <script src="https://cdn.plot.ly/plotly-2.20.0.min.js"></script>
 <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
 <script src="/static/js/map-provider.js?v=1"></script>
-<script src="/static/js/overview.js?v=2"></script>
+<script src="/static/js/overview.js?v=3"></script>
 </body>
 
 

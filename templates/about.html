@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>À propos de Fuellytics | Sources et confidentialité</title>
     <meta name="description" content="Sources officielles, actualisation des carburants et confidentialité.">
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
     <link rel="manifest" href="/static/manifest.json?v=2">
     <link rel="apple-touch-icon" href="/static/img/icons/apple-icon-180x180.png">
     <meta name="theme-color" content="#f4f5f6" id="theme-color-meta">
@@ -17,6 +17,7 @@
         let sessionStart = Date.now();
 
         window.addEventListener("beforeunload", () => {
+            if (!analyticsAllowed()) return;
             const duration = Date.now() - sessionStart;
             const payload = {
                 type: "leave",
@@ -30,82 +31,29 @@
             }));
         });
     </script>
-    <style>
-        #main {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            margin-block: 40px;
-            width: --webkit-fill-available;
-            color: var(--text-main);
-            line-height: 1.6;
-        }
-        .about-container {
-            width: 800px;
-            background: var(--box-bg);
-            padding: 30px 40px;
-            border-radius: 12px;
-            box-shadow: 0 2px 16px rgba(0, 0, 0, 0.08);
-        }
-        h1 {
-            margin-top: 0;
-        }
-        a {
-            color: #4caf50;
-            text-decoration: none;
-        }
-        a:hover {
-            text-decoration: underline;
-        }
 
-        @media (max-width: 1130px) {
-            .about-container {
-                width: 60vw;
-            }
-        }
-
-        @media (max-width: 422px) {
-            body {
-                width: 100vw;
-                height: 100vh;
-                overflow: auto
-            }
-
-            .about-container {
-                width: 80vw;
-                padding: 10px 15px;
-                border-radius: 0 0 12px 12px
-            }
-        }
-    </style>
 <link rel="stylesheet" href="/static/css/monetization.css?v=2">
 <!-- PUBLIC_METADATA -->
 <!-- PUBLIC_MAP_CONFIG -->
 <link rel="stylesheet" href="/static/css/finalization.css?v=1">
+<link rel="stylesheet" href="/static/css/public-pages.css?v=1">
 </head>
-<body>
-<header>
-    <div id="floatingHeader">
-        <a href="/" class="nav-link">Carte</a>
-        <a href="/overview" class="nav-link">Stats</a>
-        <a href="/about" class="nav-link current">À propos</a>
-    </div>
+<body class="public-page about-page">
+<header class="public-header">
+  <a class="public-brand" href="/" aria-label="Fuellytics - carte"><img src="/static/img/fuellytics_name.svg" alt="Fuellytics" width="130" height="38"></a>
+  <nav class="public-nav" aria-label="Navigation principale"><a href="/">Carte</a><a href="/overview">Stats</a><a href="/about" aria-current="page">À propos</a></nav>
 </header>
-<div id="main">
-    <div class="about-container">
-        <h1>À propos de ce site</h1>
-
+<main class="public-main about-main">
+  <section class="page-intro"><div><p class="eyebrow">LE PROJET</p><h1>À propos de Fuellytics</h1><p class="intro-copy">Une carte indépendante pour trouver les prix des carburants en France et faire un choix éclairé.</p></div><a class="quiet-link" href="/">Ouvrir la carte <span aria-hidden="true">→</span></a></section>
+  <div class="about-layout"><aside class="surface about-contents"><p class="eyebrow">SUR CETTE PAGE</p><nav aria-label="Sommaire"><a href="#sources">Sources des données</a><a href="#methode">Traitement des données</a><a href="#projet">Pourquoi Fuellytics ?</a><a href="#installation">Installation</a><a href="#privacy">Confidentialité et Sans Pub</a><a href="#routing">Comparaison des trajets</a></nav></aside>
+  <div class="about-sections">
+    <section id="sources" class="surface about-card"><p class="eyebrow">01 · DONNÉES</p>
+        <h2>D’où viennent les données ?</h2>
         <p>
-            Ce site a pour but de vous aider à visualiser rapidement les prix des carburants dans les stations-service en France,
-            en vous proposant une carte interactive avec des données à jour plusieurs fois par jour.
-        </p>
-
-        <h2>🗂 D’où viennent les données ?</h2>
-        <p>
-            Les données proviennent du <strong><a href="https://data.economie.gouv.fr" target="_blank">portail data.gouv.fr</a></strong>,
+            Les données proviennent du <strong><a href="https://data.economie.gouv.fr" target="_blank" rel="noopener noreferrer">portail data.gouv.fr</a></strong>,
             et plus précisément du jeu de données :
             <br/>
-            <a href="https://data.economie.gouv.fr/explore/dataset/prix-des-carburants-en-france-flux-instantane-v2/" target="_blank">
+            <a href="https://data.economie.gouv.fr/explore/dataset/prix-des-carburants-en-france-flux-instantane-v2/" target="_blank" rel="noopener noreferrer">
                 Prix des carburants en France - Flux instantané (v2)
             </a>.
         </p>
@@ -113,7 +61,7 @@
             Ce flux GeoJSON est mis à jour en temps réel par les exploitants et est librement accessible en Open Data.
         </p>
 
-        <h2>🧠 Comment les données sont-elles traitées ?</h2>
+        </section><section id="methode" class="surface about-card"><p class="eyebrow">02 · MÉTHODE</p><h2>Comment les données sont-elles traitées ?</h2>
         <p>
             Un traitement indépendant du site importe les prix et les disponibilités. La carte continue à afficher les dernières données validées pendant leur mise à jour.
             La date du prix et les éventuelles ruptures sont indiquées dans chaque fiche station.
@@ -134,22 +82,22 @@
         </p>
         <p>Un signalement de station transmet le motif, la correction saisie et la station concernée à l’équipe de modération. Le formulaire ne demande ni compte ni position GPS.</p>
 
-        <h2>🎯 Pourquoi ce site ?</h2>
+        </section><section id="projet" class="surface about-card"><p class="eyebrow">03 · LE PROJET</p><h2>Pourquoi Fuellytics ?</h2>
         <p>
             Parce qu’il n’existait pas d’interface vraiment fluide et agréable à utiliser pour explorer les prix du carburant. Le but est d’offrir
             un outil <strong>rapide, lisible et utile</strong> pour comparer les stations et repérer les informations anciennes.
         </p>
         <p>
-            Ce projet est <a href="https://github.com/rob21runner/Fuellytics#">open-source</a> et pourra évoluer avec <a href="https://discord.gg/zn3QynHBjR">vos retours</a> 🚀
+            Ce projet est <a href="https://github.com/rob21runner/Fuellytics#">open-source</a> et pourra évoluer avec <a href="https://discord.gg/zn3QynHBjR">vos retours</a>
         </p>
 
-        <p><small>* sauf en cas de tentative de connection à la page administration.</small></p>
+        <p><small>* sauf en cas de tentative de connexion à la page administration.</small></p>
 
-        <h2 id="installation">Installer Fuellytics</h2>
+        </section><section id="installation" class="surface about-card"><p class="eyebrow">04 · APPLICATION</p><h2>Installer Fuellytics</h2>
         <p>Sur la carte, sélectionnez « Installer ». Sur iPhone et iPad, ouvrez le site dans Safari, touchez
             « Partager », puis « Sur l’écran d’accueil ». Activez « Ouvrir comme app web » si cette option est proposée.</p>
 
-        <h2 id="privacy">Confidentialité et sans publicité</h2>
+        </section><section id="privacy" class="surface about-card"><p class="eyebrow">05 · CONFIDENTIALITÉ</p><h2>Confidentialité et sans publicité</h2>
         <p>Les éventuelles bannières contextuelles sont servies par Fuellytics, sans script publicitaire tiers ni suivi personnalisé.
             Elles se trouvent au bas du chargement et des fiches stations, sans délai imposé à la carte.</p>
         <p>Si vous autorisez la mesure d’audience, Fuellytics utilise un identifiant aléatoire et des événements limités
@@ -164,7 +112,7 @@
         <p>La page <a href="/account">Sans Pub et mes appareils</a> permet de restaurer un achat et de révoquer un appareil.
             Les données des paiements de test sont séparées des droits réels.</p>
 
-        <h2 id="routing">Comparaison des trajets</h2>
+        </section><section id="routing" class="surface about-card"><p class="eyebrow">06 · TRAJETS</p><h2>Comparaison des trajets</h2>
         <p>
             Le comparateur utilise votre consommation et la quantité à acheter pour comparer jusqu’à cinq stations.
             Le total comprend le carburant acheté et celui consommé sur le trajet aller-retour, hors péages.
@@ -191,10 +139,8 @@
             Si le calcul routier échoue, la comparaison est explicitement présentée comme une estimation à vol d’oiseau.
         </p>
 
-        <p style="margin-top: 30px;">
-            <a href="/">← Retour à la carte</a>
-        </p>
-    </div>
-</div>
+    </section></div></div>
+    <footer class="public-footer"><a href="/">Retour à la carte →</a><a href="/account">Sans Pub et mes appareils</a></footer>
+</main>
 </body>
 </html>
