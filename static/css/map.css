@@ -355,3 +355,14 @@
 .price-marker.price-only .station-pin .pin-price {border-radius:3px}
 .price-marker.price-only .station-location-stem {left:43px;top:34px}
 .price-marker.price-only .station-location-point {left:44px;top:46px}
+
+/* Clear location point, independent of raster/canvas scale and station markers. */
+.map-page #controls {backdrop-filter:none;-webkit-backdrop-filter:none}
+.map-page .user-location-dot {
+    box-sizing:border-box;border:3px solid #fff;border-radius:50%;
+    background:#007aff;box-shadow:0 0 0 1px #005bb94d;
+    filter:none;animation:none;pointer-events:none;
+}
+
+/* Reveal the map in one frame; do not layer a fading splash over the location fix. */
+.map-page #splashScreen.hidden {display:none;transition:none}

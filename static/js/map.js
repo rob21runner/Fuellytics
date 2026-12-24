@@ -1,7 +1,7 @@
 /* Leaflet map: cached aggregates below zoom 11, viewport stations above it. */
 const U = FuelMap;
 const sharedView = U.sharedPriceView(window.location.hash);
-const map = L.map('map', { zoomControl:false, minZoom:6, preferCanvas:true })
+const map = L.map('map', { zoomControl:false, minZoom:6, preferCanvas:true, zoomAnimation:!matchMedia('(prefers-reduced-motion: reduce)').matches })
     .setView(sharedView.center || [46.5,2.5], sharedView.station ? 16 : sharedView.center ? 13 : 6);
 window.FuelMapProvider.add(map);
 L.control.zoom({position:'topleft'}).addTo(map);
@@ -725,7 +725,41 @@ document.getElementById('searchForm').addEventListener('submit',async event=>{
     } catch { status('Recherche indisponible. Déplacez la carte ou réessayez.',true); }
     finally { clearTimeout(timeout); button.disabled=false; }
 });
-let locationRequest=null,locationPermission=null,navigationVersion=0,userPosition=null,manualLocation=false;
+let locationRequest=null,locationPermission=null,navigationVersion=0,userPosition=null,userAccuracy=null,manualLocation=false;
+// A DOM marker keeps its 20 CSS pixel footprint even when Leaflet rescales the tile pane.
+const locationPane=map.createPane('userLocationPane');
+locationPane.style.zIndex='625';
+locationPane.style.pointerEvents='none';
+function refreshAccuracyRing() {
+    if (!userAccuracy || !userPosition) return;
+    const center=userPosition.getLatLng(),pixel=map.latLngToLayerPoint(center);
+    const metresPerPixel=map.distance(center,map.layerPointToLatLng(pixel.add([1,0])));
+    const radiusPixels=userAccuracy.getRadius()/metresPerPixel;
+    // Do not conceal the point under a tiny ring or wash out the whole map for an IP-level fix.
+    if (radiusPixels>=14&&radiusPixels<=100) {
+        if(!map.hasLayer(userAccuracy)) userAccuracy.addTo(map);
+    } else if(map.hasLayer(userAccuracy)) map.removeLayer(userAccuracy);
+}
+map.on('zoomend',refreshAccuracyRing);
+function showUserLocation(lat,lon,accuracy) {
+    const position=L.latLng(lat,lon);
+    if(userPosition) userPosition.setLatLng(position);
+    else {
+        userPosition=L.marker(position,{pane:'userLocationPane',interactive:false,keyboard:false,
+            icon:L.divIcon({className:'user-location-dot',iconSize:[20,20],iconAnchor:[10,10]}),title:'Votre position'}).addTo(map);
+        userPosition.getElement()?.setAttribute('role','img');
+        userPosition.getElement()?.setAttribute('aria-label','Votre position');
+    }
+    if(userAccuracy) map.removeLayer(userAccuracy);
+    userAccuracy=Number.isFinite(accuracy)&&accuracy>0 ? L.circle(position,{radius:accuracy,
+        color:'#007aff',opacity:.28,weight:1,fillColor:'#007aff',fillOpacity:.07,interactive:false}) : null;
+    // flyTo interpolates several fractional zoom levels, magnifying old raster tiles and
+    // the former canvas point. A discrete final integer zoom asks directly for sharp tiles.
+    // Recentring never zooms out a user who has deliberately zoomed closer.
+    map.stop();
+    map.setView(position,Math.max(13,Math.round(map.getZoom())),{animate:false});
+    refreshAccuracyRing();
+}
 map.on('movestart',()=>navigationVersion++);
 async function locateUser(automatic=false) {
     if (!navigator.geolocation) {if(!automatic)status('Localisation indisponible. Recherchez une ville.',true);return;}
@@ -737,9 +771,7 @@ async function locateUser(automatic=false) {
         navigator.geolocation.getCurrentPosition(position=>{
             const lat=position.coords.latitude,lon=position.coords.longitude;
             if(Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&(!automatic || manualLocation || (!sharedView.center&&version===navigationVersion&&selectedId===null))){
-                if(userPosition)map.removeLayer(userPosition);
-                userPosition=L.circleMarker([lat,lon],{radius:7,color:'#fff',weight:3,fillColor:'#2585d8',fillOpacity:1,interactive:false}).addTo(map);
-                map.flyTo([lat,lon],13);
+                showUserLocation(lat,lon,position.coords.accuracy);
                 if(!automatic||manualLocation)trackEvent('geolocUsed');
             }
             resolve();
