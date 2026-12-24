@@ -1,6 +1,5 @@
 annotated-types==0.7.0
 anyio==4.9.0
-APScheduler==3.11.0
 certifi==2025.1.31
 charset-normalizer==3.4.1
 click==8.1.8
@@ -24,3 +23,6 @@ tzlocal==5.3.1
 urllib3==2.4.0
 uvicorn==0.34.2
 wheel==0.45.1
+alembic==1.20.1
+psycopg[binary]==3.3.6
+pywebpush==2.5.0

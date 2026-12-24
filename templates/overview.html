@@ -3,27 +3,22 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Vue d'ensemble des prix – Fuellytics</title>
-    <meta name="description" content="Trouvez des analyses hebdomadaire sur le prix du carburant en France. Trouvez la station-service la moins chère rapidement avec Fuellytics.">
+    <title>Statistiques des prix des carburants en France | Fuellytics</title>
+    <meta name="description" content="Prix moyens et évolution par région et département en France.">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
     <link rel="stylesheet" href="/static/css/style.css" />
-    <link rel="manifest" href="/static/manifest.json">
+    <link rel="manifest" href="/static/manifest.json?v=2">
     <link rel="apple-touch-icon" href="/static/img/icons/apple-icon-180x180.png">
     <meta name="theme-color" content="#f4f5f6" id="theme-color-meta">
-    <meta property="og:type" content="website" />
-	<meta property="og:title" content="Trouvez votre station-service au meilleur prix | Fuellytics" />
-	<meta property="og:description" content="Fuellytics vous aide à trouver les stations d'essence les moins chères autour de vous en temps réel." />
-	<meta property="og:url" content="fuellytics.robcorp.net/" />
-	<meta property="og:image" content="https://fuellytics.robcorp.net/static/img/icons/share-banner.png" />
-	<meta property="og:site_name" content="Fuellytics" />
-	<meta name="twitter:card" content="summary" />
-	<meta name="twitter:title" content="Trouvez votre station-service au meilleur prix | Fuellytics" />
-	<meta name="twitter:description" content="Fuellytics vous aide à trouver les stations d'essence les moins chères autour de vous en temps réel." />
-	<meta name="twitter:image" content="https://fuellytics.robcorp.net/static/img/icons/small-share-banner.png" />
-    <script src="/static/js/base.js"></script>
+    <script src="/static/js/monetization.js?v=3"></script>
+<script src="/static/js/base.js?v=0.3"></script>
 
+<link rel="stylesheet" href="/static/css/monetization.css?v=2">
+<!-- PUBLIC_METADATA -->
+<!-- PUBLIC_MAP_CONFIG -->
+<link rel="stylesheet" href="/static/css/finalization.css?v=1">
 </head>
 <body class="overview">
 <header>
@@ -34,15 +29,16 @@
     </div>
 </header>
 <div id="main">
-    <div class="overview-container">
+    <div class="overview-container"><p id="overviewStatus" role="status" hidden></p><button id="overviewRetry" type="button" hidden>Réessayer</button>
         <h1>Vue d’ensemble des prix des carburants - <span id="selectedZoneTitle">France</span></h1>
+        <p><a href="/prix-carburant">Voir les prix par ville</a></p>
 
         <div class="row">
             <div class="mapbox box">
                 <div id="filters">
-                    <button id="regionButton">Région</button>
-                    <button id="departementButton">Département</button>
-                    <select id="fuelSelect">
+                    <button id="regionButton" type="button" aria-pressed="true">Région</button>
+                    <button id="departementButton" type="button" aria-pressed="false">Département</button>
+                    <select id="fuelSelect" aria-label="Carburant">
                         <option value="SP98">SP98</option>
                         <option value="Gazole">Gazole</option>
                         <option value="E10">E10</option>
@@ -57,25 +53,25 @@
                     <div class="tooltiptext">On retrouve les différentes région ou département de la France, il est possible d'observer le prix moyen dans ces derniers et de sélectionner une zone pour avoir plus d'information dessus dans les autres graphiques.</div>
                 </div>
             </div>
-            <div id="summaryBox">
+            <div id="summaryBox" aria-busy="true">
                 <div class="stat box">
                     <div class="label">Nombre de stations</div>
-                    <div id="stat-stations">0</div>
+                    <div id="stat-stations">—</div>
                 </div>
                 <div class="stat box">
                     <div class="label">Prix Moyen</div>
-                    <div id="stat-avg-price">0</div>
+                    <div id="stat-avg-price">—</div>
                 </div>
                 <div class="stat box">
                     <div class="label">Ville la moins chère</div>
-                    <div id="stat-economic">0</div>
+                    <div id="stat-economic">—</div>
                 </div>
             </div>
         </div>
         <div class="row">
             <div class="box plot">
                 <div class="box-title"><h2>Evolution des prix</h2></div>
-                <div id="pricePlot"></div>
+                <div id="pricePlot" aria-busy="true" class="chart-loading"></div>
                 <div id="plotInfo" class="info tooltip">
                     <i class="fas fa-info"></i>
                     <div class="tooltiptext">Ce graphique montre l'évolution des prix sur la dernière semaine dans la zone sélectionnée. Il est possible de sélectionner une date pour avoir plus d'information dessus.</div>
@@ -100,6 +96,7 @@
 </div>
 <script src="https://cdn.plot.ly/plotly-2.20.0.min.js"></script>
 <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="/static/js/map-provider.js?v=1"></script>
 <script src="/static/js/overview.js"></script>
 </body>
 

@@ -1,0 +1,229 @@
+import hashlib
+import hmac
+import os
+import secrets
+from datetime import timedelta
+from uuid import UUID, uuid4
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Depends, Request, Response, HTTPException, Header, BackgroundTasks
+from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from db import get_db
+import billing
+from fuel_data import utc
+from models import Purchase, UserAccount, Device, MagicLink
+from monetization import DEVICE_COOKIE, CHECKOUT_COOKIE, CONSENT_COOKIE, CONSENT_SECONDS, public_url, settings, mail_ready, campaign, consent_value, analytics_allowed
+
+router=APIRouter(tags=['account'])
+
+
+def same_origin(request):
+    origin=request.headers.get('origin')
+    allowed={public_url()}
+    configured=urlsplit(public_url())
+    if configured.hostname in ('127.0.0.1','localhost'):
+        allowed.add(f'{configured.scheme}://localhost:{configured.port or 80}')
+        allowed.add(f'{configured.scheme}://127.0.0.1:{configured.port or 80}')
+    if origin not in allowed:
+        raise HTTPException(403,'Origine de la demande invalide.')
+
+
+def private(response):
+    response.headers['Cache-Control']='private, no-store'
+    vary=[v.strip() for v in response.headers.get('Vary','').split(',') if v.strip()]
+    if not any(v.lower()=='cookie' for v in vary):vary.append('Cookie')
+    response.headers['Vary']=', '.join(vary)
+    response.headers['Referrer-Policy']='no-referrer'
+
+
+def cookie(response,name,value,age,httponly=True):
+    response.set_cookie(name,value,max_age=age,httponly=httponly,secure=urlsplit(public_url()).scheme=='https',samesite='lax',path='/')
+
+
+def limit(request,db,scope,limit=10):
+    billing.rate_limit(db,scope,request.client.host if request.client else 'unknown',limit)
+
+
+def current(request,db):
+    return billing.identity(db,request.cookies.get(DEVICE_COOKIE))
+
+
+def required(request,db):
+    who=current(request,db)
+    if not who:raise HTTPException(401,'Restaurez votre achat par e-mail pour continuer.')
+    return who
+
+
+def status(request,db):
+    who=current(request,db)
+    cfg=settings()
+    return dict(ad_free=bool(who and who['ad_free']),checkout_ready=cfg['ready'],recovery_ready=mail_ready(),
+        payment_mode=cfg['mode'],price_cents=200,currency='eur',campaign=None if who and who['ad_free'] else campaign(),
+        analytics=analytics_allowed(request),account=None if not who else dict(email=who['user'].email,
+        email_verified=who['device'].email_verified,current_device_id=who['device'].id,
+        devices=[billing.device_view(d) for d in billing.active_devices(db,who['user'].id)] if who['device'].email_verified else [billing.device_view(who['device'])]))
+
+
+@router.get('/account',response_class=HTMLResponse)
+def account_page(response:Response):
+    private(response)
+    with open('templates/account.html',encoding='utf-8') as f:return f.read()
+
+
+@router.get('/monetization/status')
+def account_status(request:Request,response:Response,db:Session=Depends(get_db)):
+    private(response)
+    return status(request,db)
+
+
+class PrivacyInput(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    analytics:bool
+
+
+@router.post('/privacy/preferences')
+def privacy_preferences(data:PrivacyInput,request:Request,response:Response):
+    same_origin(request);private(response)
+    cookie(response,CONSENT_COOKIE,consent_value(data.analytics),CONSENT_SECONDS,httponly=False)
+    return dict(analytics=data.analytics)
+
+
+@router.get('/ads/banner')
+def ad_banner(request:Request,response:Response,db:Session=Depends(get_db)):
+    private(response)
+    who=current(request,db)
+    value=None if who and who['ad_free'] else campaign()
+    if value is None:return Response(status_code=204,headers=dict(response.headers))
+    return value
+
+
+@router.post('/billing/checkout')
+def start_checkout(request:Request,request_key:str=Header(alias='Idempotency-Key'),db:Session=Depends(get_db)):
+    same_origin(request)
+    if not settings()['ready']:raise HTTPException(503,'Le paiement n’est pas encore configuré.')
+    limit(request,db,'checkout',10)
+    who=current(request,db)
+    if who and who['ad_free']:raise HTTPException(409,'Cet appareil bénéficie déjà du sans publicité.')
+    try:request_key=str(UUID(request_key))
+    except ValueError:raise HTTPException(422,'Identifiant de demande invalide.') from None
+    raw=request.cookies.get(CHECKOUT_COOKIE) or secrets.token_urlsafe(32)
+    if len(raw)>128:raise HTTPException(400,'Session de paiement invalide.')
+    browser_hash=billing.digest(raw)
+    db.execute(billing.insert_for(db,Purchase).values(id=str(uuid4()),request_key=request_key,browser_hash=browser_hash,
+        status='pending',livemode=settings()['livemode'],created_at=billing.now()).on_conflict_do_nothing(index_elements=['request_key']))
+    db.commit()
+    order=db.scalar(select(Purchase).where(Purchase.request_key==request_key))
+    if order.browser_hash!=browser_hash:raise HTTPException(403,'Cette demande appartient à un autre navigateur.')
+    if order.status=='paid':
+        response=JSONResponse(dict(activation_session_id=order.stripe_session_id))
+        cookie(response,CHECKOUT_COOKIE,raw,3600);private(response);return response
+    if order.status!='pending':raise HTTPException(409,'Cette demande de paiement a déjà été traitée.')
+    try:
+        checkout=billing.stripe_checkout(order,request.headers.get('origin'))
+        # A very fast webhook may already have associated this session.
+        db.refresh(order)
+        if order.stripe_session_id and order.stripe_session_id!=checkout['id']:raise HTTPException(409,'Session incompatible.')
+        order.stripe_session_id=checkout['id'];db.commit()
+        response=JSONResponse(dict(url=checkout['url']))
+    except HTTPException as exc:
+        db.rollback();response=JSONResponse(dict(detail=exc.detail),status_code=exc.status_code)
+    cookie(response,CHECKOUT_COOKIE,raw,3600);private(response)
+    return response
+
+
+class ActivateInput(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    session_id:str=Field(min_length=4,max_length=255,pattern=r'^cs_[A-Za-z0-9_]+$')
+
+
+@router.post('/billing/activate')
+def activate_purchase(data:ActivateInput,request:Request,response:Response,db:Session=Depends(get_db)):
+    same_origin(request);private(response);limit(request,db,'purchase-activate',40)
+    proof=request.cookies.get(CHECKOUT_COOKIE,'')
+    if not proof or len(proof)>128:raise HTTPException(403,'Ce navigateur ne correspond pas à cet achat.')
+    order=db.scalar(select(Purchase).where(Purchase.stripe_session_id==data.session_id,
+        Purchase.browser_hash==billing.digest(proof),Purchase.livemode==settings()['livemode']).with_for_update())
+    if not order:raise HTTPException(403,'Ce navigateur ne correspond pas à cet achat.')
+    if order.status=='pending':response.status_code=202;return dict(pending=True)
+    if order.status!='paid':raise HTTPException(403,'Paiement non actif.')
+    raw=hmac.new(os.environ['APP_SECRET'].encode(),f'purchase-device:{order.id}:{proof}'.encode(),hashlib.sha256).hexdigest()
+    if order.activation_consumed_at:
+        device=db.scalar(select(Device).where(Device.token_hash==billing.digest(raw),Device.revoked_at.is_(None)))
+        if not device:raise HTTPException(403,'Cet accès a été révoqué. Restaurez-le par e-mail.')
+    raw,device=billing.activate_device(db,order.user_id,billing.device_label(request.headers.get('user-agent','')),raw=raw)
+    order.activation_consumed_at=billing.now();db.commit()
+    cookie(response,DEVICE_COOKIE,raw,365*86400)
+    return dict(ad_free=True,device_id=device.id)
+
+
+@router.post('/billing/webhook')
+async def stripe_webhook(request:Request,db:Session=Depends(get_db)):
+    raw=bytearray()
+    async for chunk in request.stream():
+        raw.extend(chunk)
+        if len(raw)>256*1024:raise HTTPException(413,'Événement trop volumineux.')
+    event=billing.verify_stripe(bytes(raw),request.headers.get('stripe-signature',''))
+    try:
+        billing.fulfill(db,event);db.commit()
+    except Exception:
+        db.rollback();raise
+    return dict(received=True)
+
+
+class RecoveryInput(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    email:str=Field(min_length=3,max_length=320)
+
+
+@router.post('/account/recovery')
+def request_recovery(data:RecoveryInput,request:Request,response:Response,background:BackgroundTasks,db:Session=Depends(get_db)):
+    same_origin(request);private(response)
+    if not mail_ready():raise HTTPException(503,'La restauration par e-mail n’est pas encore configurée.')
+    limit(request,db,'recovery-ip',8)
+    try:email=billing.normalize_email(data.email)
+    except (ValueError,UnicodeError):raise HTTPException(422,'Adresse e-mail invalide.') from None
+    billing.rate_limit(db,'recovery-email',email,3)
+    user=db.scalar(select(UserAccount).where(UserAccount.email==email))
+    if user and billing.entitlement(db,user.id):
+        raw=secrets.token_urlsafe(32)
+        link=MagicLink(id=str(uuid4()),user_id=user.id,token_hash=billing.digest(raw),livemode=settings()['livemode'],expires_at=billing.now()+timedelta(minutes=15))
+        db.add(link);db.commit()
+        background.add_task(billing.deliver_magic,db.get_bind(),email,raw,link.id)
+    return dict(message='Si cette adresse correspond à un achat actif, vérifiez votre boîte e-mail et les indésirables.')
+
+
+class MagicInput(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    token:str=Field(min_length=32,max_length=128)
+    replace_device_id:str|None=Field(default=None,max_length=36)
+
+
+@router.post('/account/activate')
+def activate_magic(data:MagicInput,request:Request,response:Response,db:Session=Depends(get_db)):
+    same_origin(request);private(response);limit(request,db,'magic-activate',15)
+    found=db.scalar(select(MagicLink).where(MagicLink.token_hash==billing.digest(data.token),MagicLink.livemode==settings()['livemode']))
+    if not found:raise HTTPException(400,'Lien expiré ou déjà utilisé.')
+    db.scalar(select(UserAccount).where(UserAccount.id==found.user_id).with_for_update())
+    link=db.scalar(select(MagicLink).where(MagicLink.id==found.id).with_for_update().execution_options(populate_existing=True))
+    if link.used_at or utc(link.expires_at)<=billing.now():raise HTTPException(400,'Lien expiré ou déjà utilisé.')
+    raw,device=billing.activate_device(db,link.user_id,billing.device_label(request.headers.get('user-agent','')),
+        raw=request.cookies.get(DEVICE_COOKIE),replace_device_id=data.replace_device_id,email_verified=True)
+    link.used_at=billing.now();db.commit();cookie(response,DEVICE_COOKIE,raw,365*86400)
+    return dict(ad_free=True,device_id=device.id)
+
+
+@router.post('/account/devices/{device_id}/revoke')
+def revoke_device(device_id:str,request:Request,response:Response,db:Session=Depends(get_db)):
+    same_origin(request);private(response);limit(request,db,'device-revoke',20)
+    who=required(request,db)
+    if device_id!=who['device'].id and not who['device'].email_verified:raise HTTPException(403,'Confirmez votre adresse par un lien e-mail pour gérer les autres appareils.')
+    db.scalar(select(UserAccount).where(UserAccount.id==who['user'].id).with_for_update())
+    device=db.scalar(select(Device).where(Device.id==device_id,Device.user_id==who['user'].id).with_for_update())
+    if not device:raise HTTPException(404,'Appareil introuvable.')
+    device.revoked_at=billing.now();db.commit()
+    if device_id==who['device'].id:response.delete_cookie(DEVICE_COOKIE,path='/')
+    return dict(revoked=True)

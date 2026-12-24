@@ -1,0 +1,14 @@
+[Unit]
+Description=Fuellytics national fuel feed sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=fuellytics
+WorkingDirectory=/srv/fuellytics
+EnvironmentFile=/etc/fuellytics/runtime.env
+ExecStart=/srv/fuellytics/.venv/bin/python fetch_data.py
+TimeoutStartSec=300
+NoNewPrivileges=true
+PrivateTmp=true

@@ -6,11 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
-    <link rel="stylesheet" href="/static/css/admin.css" />
+    <link rel="stylesheet" href="/static/css/admin.css?v=2" />
+<link rel="stylesheet" href="/static/css/monetization.css?v=2">
+<link rel="stylesheet" href="/static/css/finalization.css?v=1">
+<meta name="robots" content="noindex,nofollow">
 </head>
 <body>
 <header class="admin-header">
     <h1>Panneau d’administration</h1>
+    <a href="/admin/reports">Signalements de stations</a>
     <div class="period-controls">
         <div class="range-buttons">
             <button data-range="7">7 jours</button>
@@ -19,13 +23,19 @@
         </div>
         <div class="period-nav">
             <button id="prevPeriod">‹</button>
-            <span id="periodLabel">11 avril 2025 – 18 avril 2025</span>
+            <span id="periodLabel"></span>
             <button id="nextPeriod">›</button>
         </div>
     </div>
 </header>
 
 <div class="admin-grid">
+    <section class="box product-box" aria-labelledby="productHeading">
+        <h2 id="productHeading" class="box-title">Usage de Fuellytics</h2>
+        <p class="product-note">Mesure d’audience avec consentement. Les paiements confirmés proviennent de Stripe.</p>
+        <p id="productStatus" class="product-note" role="status"></p>
+        <div id="productStats"></div>
+    </section>
     <div class="box" id="chartUsersBox">
         <div class="box-title">Évolution des utilisateurs</div>
         <div id="chartUsers"></div>
@@ -63,9 +73,9 @@
 </div>
 
 <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
-<script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
 
-<script src="/static/js/admin.js"></script>
+<script src="/static/js/admin-product.js?v=1"></script>
+<script src="/static/js/admin.js?v=2"></script>
 </body>
 </html>

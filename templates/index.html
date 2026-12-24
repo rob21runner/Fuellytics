@@ -3,28 +3,27 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Fuellytics</title>
-	<meta name="description" content="Comparez les prix de l'essence en temps réel autour de vous. Trouvez la station-service la moins chère rapidement avec Fuellytics.">
+	<title>Prix des carburants près de chez vous | Fuellytics</title>
+	<meta name="description" content="Comparez les prix officiels des carburants et le coût réel de vos trajets.">
 	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
 	<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 	<link rel="stylesheet" href="/static/css/style.css?v=0.1">
-	<link rel="manifest" href="/static/manifest.json">
+	<link rel="stylesheet" href="/static/css/map.css?v=32">
+    <link rel="stylesheet" href="/static/css/favorites.css?v=3">
+    <link rel="stylesheet" href="/static/css/route-search.css?v=1">
+    <link rel="stylesheet" href="/static/css/station-reports.css?v=1">
+    <link rel="stylesheet" href="/static/css/monetization.css?v=2">
+	<link rel="manifest" href="/static/manifest.json?v=2">
 	<link rel="apple-touch-icon" href="/static/img/icons/apple-icon-180x180.png">
 	<meta name="theme-color" content="#f4f5f6" id="theme-color-meta">
-	<meta property="og:type" content="website" />
-	<meta property="og:title" content="Trouvez votre station-service au meilleur prix | Fuellytics" />
-	<meta property="og:description" content="Fuellytics vous aide à trouver les stations d'essence les moins chères autour de vous en temps réel." />
-	<meta property="og:url" content="fuellytics.robcorp.net/" />
-	<meta property="og:image" content="https://fuellytics.robcorp.net/static/img/icons/share-banner.png" />
-	<meta property="og:site_name" content="Fuellytics" />
-	<meta name="twitter:card" content="summary" />
-	<meta name="twitter:title" content="Trouvez votre station-service au meilleur prix | Fuellytics" />
-	<meta name="twitter:description" content="Fuellytics vous aide à trouver les stations d'essence les moins chères autour de vous en temps réel." />
-	<meta name="twitter:image" content="https://fuellytics.robcorp.net/static/img/icons/small-share-banner.png" />
+    <script defer src="/static/js/pwa.js?v=1"></script>
 
+<!-- PUBLIC_METADATA -->
+<!-- PUBLIC_MAP_CONFIG -->
+<link rel="stylesheet" href="/static/css/finalization.css?v=1">
 </head>
-<body>
+<body class="map-page"><h1 class="sr-only">Prix des carburants près de chez vous</h1>
 <div id="splashScreen">
 	<div id="splashContent">
 		<svg id="logoSvg" viewBox="0 0 522 554" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -87,14 +86,20 @@
 
 	</div>
 </div>
-<header>
-	<div id="floatingHeader">
+<header id="mapHeader">
+	<nav id="floatingHeader" aria-label="Navigation principale">
 		<a href="/" class="nav-link current">Carte</a>
 		<a href="/overview" class="nav-link">Stats</a>
 		<a href="/about" class="nav-link">À propos</a>
-	</div>
+	</nav>
+    <div class="map-selection">
 	<div id="controls">
-		<select id="fuelSelect">
+        <a href="/" class="brandmark" aria-label="Fuellytics — carte"><img src="/static/img/fuellytics_name.svg" alt="Fuellytics" width="130" height="38" /></a>
+        <div class="select-field fuel-picker" id="fuelPicker">
+        <span id="fuelPickerLabel">Carburant</span>
+        <button id="fuelTrigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="fuelMenu" aria-labelledby="fuelPickerLabel fuelValue"><span id="fuelValue">E10</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
+        <div id="fuelMenu" role="listbox" aria-labelledby="fuelPickerLabel" hidden></div>
+		<select id="fuelSelect" aria-label="Carburant sélectionné" hidden tabindex="-1">
 			<option value="SP98">SP98</option>
 			<option value="Gazole">Gazole</option>
 			<option value="E10">E10</option>
@@ -102,15 +107,141 @@
 			<option value="E85">E85</option>
 			<option value="GPLc">GPLc</option>
 		</select>
-		<input id="searchInput" type="text" placeholder="Rechercher une ville..." />
-		<button id="searchButton">Aller</button>
+        </div>
+        <form id="searchForm" role="search">
+		<input id="searchInput" type="search" placeholder="Ville ou CP" aria-label="Ville ou code postal" autocomplete="address-level2" />
+		<button id="searchButton" type="submit" aria-label="Rechercher une ville"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
+        </form>
+        <button id="locateMe" type="button" aria-label="Autour de moi" title="Autour de moi">◎ <span class="locate-label">Autour de moi</span></button>
 	</div>
+    <div class="map-options">
+        <button id="showFilters" type="button" class="favorites-launch" aria-haspopup="dialog">Filtres</button>
+        <button id="showFavorites" type="button" class="favorites-launch" aria-haspopup="dialog">☆ Favoris</button>
+        <button id="showRoute" type="button" class="favorites-launch" aria-haspopup="dialog" aria-label="Stations sur mon trajet">Trajet</button>
+        <a id="installFuellytics" href="/about#installation" class="favorites-launch" aria-haspopup="dialog">Installer</a>
+    </div>
+    </div>
 </header>
 
-<div id="map"></div>
-<div id="historyBox" style="display: none">
-	<div id="stationInfo"></div>
-	<div id="historyChart"></div>
+<div id="map" aria-label="Carte des prix des carburants"></div>
+<dialog id="stationShareDialog" class="favorites-dialog" aria-labelledby="stationShareTitle">
+    <div class="favorites-heading">
+        <h2 id="stationShareTitle">Partager la station</h2>
+        <button id="closeStationShare" class="favorites-close" type="button" aria-label="Fermer le partage">×</button>
+    </div>
+    <p id="stationShareSummary" class="favorites-note"></p>
+    <label class="station-share-label" for="stationShareLink">Lien de la station</label>
+    <input id="stationShareLink" type="url" readonly spellcheck="false">
+    <div class="station-share-actions">
+        <button id="copyStationLink" class="favorites-retry" type="button">Copier le lien</button>
+        <button id="systemShareStation" class="favorites-retry" type="button" hidden>Partager…</button>
+    </div>
+    <p id="stationShareStatus" class="favorites-note" role="status"></p>
+</dialog>
+<dialog id="installDialog" class="favorites-dialog" aria-labelledby="installTitle">
+    <div class="favorites-heading">
+        <h2 id="installTitle">Installer Fuellytics</h2>
+        <button class="favorites-close" type="button" aria-label="Fermer l’installation">×</button>
+    </div>
+    <p id="installSteps"></p>
+</dialog>
+<dialog id="stationFilters" class="favorites-dialog" aria-labelledby="stationFiltersTitle">
+    <div class="favorites-heading">
+        <h2 id="stationFiltersTitle">Filtres de la carte</h2>
+        <button id="closeFilters" class="favorites-close" type="button" aria-label="Fermer les filtres">×</button>
+    </div>
+    <form id="stationFiltersForm" class="map-filter-form">
+        <label class="rupture-option"><input id="hideRuptures" type="checkbox" checked> Masquer les ruptures</label>
+        <label class="rupture-option"><input id="openNow" type="checkbox"> Ouvertes maintenant</label>
+        <label for="stationService">Service sur place</label>
+        <select id="stationService">
+            <option value="">Tous les services</option>
+            <option value="lavage">Lavage</option>
+            <option value="gonflage">Gonflage des pneus</option>
+            <option value="boutique">Boutique</option>
+            <option value="restauration">Restauration</option>
+            <option value="toilettes">Toilettes</option>
+            <option value="douches">Douches</option>
+        </select>
+        <p id="stationFiltersHint" class="favorites-note">Les stations aux horaires inconnus sont écartées avec « Ouvertes maintenant ».</p>
+        <p id="stationServiceHint" class="favorites-note" hidden>Les horaires du service peuvent différer de ceux de la station.</p>
+        <div class="map-filter-actions">
+            <button id="resetFilters" type="button">Réinitialiser</button>
+            <button type="submit">Appliquer</button>
+        </div>
+    </form>
+</dialog>
+<dialog id="stationReport" class="favorites-dialog" aria-labelledby="stationReportTitle">
+    <div class="favorites-heading">
+        <h2 id="stationReportTitle">Signaler une erreur</h2>
+        <button id="reportClose" class="favorites-close" type="button" aria-label="Fermer le signalement">×</button>
+    </div>
+    <p id="reportStation" class="favorites-note"></p>
+    <form id="reportForm" class="report-form">
+        <label for="reportKind">Information à vérifier</label>
+        <select id="reportKind">
+            <option value="price">Prix incorrect</option>
+            <option value="rupture">Carburant en rupture</option>
+            <option value="brand">Enseigne incorrecte</option>
+            <option value="location">Station mal placée</option>
+        </select>
+        <div id="reportFuelField" class="report-field">
+            <label for="reportFuel">Carburant</label>
+            <select id="reportFuel"></select>
+        </div>
+        <div id="reportPriceField" class="report-field">
+            <label for="reportPrice">Prix constaté (€/L)</label>
+            <input id="reportPrice" type="text" inputmode="decimal" maxlength="5" placeholder="1,799" required>
+        </div>
+        <label id="reportDetailsLabel" for="reportDetails">Précision (facultatif)</label>
+        <textarea id="reportDetails" rows="3" maxlength="280"></textarea>
+        <p class="favorites-note">Le signalement sera vérifié. Évitez les informations personnelles.</p>
+        <button id="reportSend" type="submit">Envoyer</button>
+    </form>
+    <p id="reportFeedback" class="favorites-note" role="status"></p>
+</dialog>
+<dialog id="routeSearch" class="favorites-dialog" aria-labelledby="routeTitle">
+    <div class="favorites-heading">
+        <h2 id="routeTitle">Stations sur mon trajet</h2>
+        <button class="route-close favorites-close" type="button" aria-label="Fermer la recherche sur le trajet">×</button>
+    </div>
+    <form class="route-form">
+        <label for="routeDeparture">Départ</label>
+        <input id="routeDeparture" type="text" placeholder="Ville ou code postal" maxlength="80" required>
+        <select id="routeDepartureChoice" aria-label="Commune de départ" hidden></select>
+        <label for="routeDestination">Destination</label>
+        <input id="routeDestination" type="text" placeholder="Ville ou code postal" maxlength="80" required>
+        <select id="routeDestinationChoice" aria-label="Commune de destination" hidden></select>
+        <label for="routeDetour">Détour maximal sur l’ensemble du trajet</label>
+        <select id="routeDetour">
+            <option value="2">2 km</option>
+            <option value="5" selected>5 km</option>
+            <option value="10">10 km</option>
+            <option value="15">15 km</option>
+        </select>
+        <p class="favorites-note"><span id="routeFuel"></span> · Jusqu’à cinq stations vérifiées.</p>
+        <p class="favorites-note">Les communes sont recherchées avec l’API Géo. Le trajet est calculé par OSRM depuis votre navigateur.</p>
+        <button id="routeSubmit" type="submit">Rechercher</button>
+    </form>
+    <p id="routeStatus" class="favorites-note" role="status"></p>
+    <div id="routeResults"></div>
+    <button id="routeClear" class="favorites-retry" type="button" hidden>Effacer le trajet</button>
+</dialog>
+<div class="map-message" hidden><p id="mapStatus" role="status" aria-live="polite"></p></div>
+<aside id="historyBox" class="station-panel" aria-label="Détails de la station" hidden>
+    <div class="panel-controls">
+        <button id="panelHandle" type="button" aria-label="Agrandir ou réduire la fiche" aria-expanded="false"><span></span></button>
+        <span class="panel-caption">Fiche station</span>
+        <button id="shareStation" type="button" aria-label="Partager la station" title="Partager la station" aria-haspopup="dialog" hidden>
+            <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+        </button>
+        <button id="closeStation" type="button" aria-label="Fermer la fiche">×</button>
+    </div>
+	<div id="stationInfo" class="panel-body"></div>
+    <div id="stationActions" class="station-actions"></div>
+</aside>
+<div class="map-legend" aria-label="Légende des prix">
+    <div><span class="legend-dot cheap"></span> Bas <span class="legend-dot normal"></span> Moyen <span class="legend-dot expensive"></span> Élevé</div>
 </div>
 <div id="notification">
 	<div id="loadingMessage" class="notif" >
@@ -121,9 +252,20 @@
 	</div>
 </div>
 
-<script src="https://cdn.plot.ly/plotly-2.20.0.min.js"></script>
+<!-- MONETIZATION_BOOTSTRAP -->
+<script src="/static/js/monetization.js?v=3"></script>
 <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
-<script src="/static/js/base.js?v=0.1"></script>
-<script src="/static/js/map.js?v=0.1"></script>
+<script src="/static/js/base.js?v=0.3"></script>
+<script src="/static/js/map-utils.js?v=19"></script>
+<script src="/static/js/trip-routing.js?v=27"></script>
+<script src="/static/js/trip.js?v=27"></script>
+<script src="/static/js/price-alerts.js?v=2"></script>
+<script src="/static/js/price-notifications.js?v=2"></script>
+<script src="/static/js/favorites.js?v=3"></script>
+<script src="/static/js/route-search.js?v=1"></script>
+<script src="/static/js/station-reports.js?v=1"></script>
+<script src="/static/js/station-share.js?v=1"></script>
+<script src="/static/js/map-provider.js?v=1"></script>
+<script src="/static/js/map.js?v=35"></script>
 </body>
 </html>

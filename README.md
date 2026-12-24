@@ -1,5 +1,42 @@
 <a id="readme-top"></a>
 
+> **V2 RobCore**: [release and production checklist](docs/robcore-release-v2.md).
+
+> **Data-path migration (Milestones 0–2):** use the Anaconda `Fuellytics`
+> environment and RobCore's dedicated PostgreSQL application database.
+> Run Alembic before the web process; ingestion is now a separate job.
+> Follow [setup, scheduling and rollback](docs/data-path.md) and
+> [measured benchmark results](docs/benchmark.md). The older SQLite installation
+> and embedded refresh instructions below describe the previous release.
+>
+> **Automatic refresh:** [enabled thirty-minute Anaconda worker, operations and concurrent-read checks](docs/automatic-refresh.md).
+
+> **Sans Pub and privacy:** [Milestone 7 implementation, configuration and test evidence](docs/monetization.md). Local `/account`; real payments, email and ads require explicit configuration.
+>
+> **Milestone 8 — favorites and price alerts:** [Local saved stations, per-fuel thresholds and verification](docs/favorites.md). Free, without an account; alerts are checked when opening favorites.
+>
+> **Milestone 8 — stations on a route:** [Route search and detour verification](docs/route-search.md) from the map's **Trajet** button.
+>
+> **Milestone 8 — city prices:** [Town and postcode search, 24-hour and 7-day price trends, shareable pages and sitemap](docs/city-prices.md) at `/prix-carburant`.
+>
+> **Milestone 8 — station reports:** [Station reporting and the private moderation queue](docs/station-reports.md) at `/admin/reports`.
+>
+> **Milestone 8 — analytics:** [Consent-based product metrics and admin dashboard](docs/product-metrics.md) at `/admin`.
+>
+> **Price notifications:** [Opt-in Web Push from favorites and RobCore worker setup](docs/web-push.md).
+>
+> **Install Fuellytics:** [Home Screen setup, shortcuts and offline behavior](docs/pwa-install.md).
+>
+> **Milestone 3:** [station API, availability and reads during refresh](docs/station-api.md).
+>
+> **Milestone 4:** [OSM brand/location enrichment, audit and validation](docs/enrichment.md).
+>
+> **Milestone 5:** [mobile map, aggregate zoom layers and visible availability](docs/map-experience.md).
+>
+> **Trip-cost MVP:** [round-trip economics, nearby rankings and routing configuration](docs/trip-cost.md).
+>
+> **National routing:** [Browser-side OSRM comparison for up to five stations](docs/routing-online.md).
+
 <br />
 <div align="center">
   <a href="https://github.com/github_username/repo_name">
@@ -200,7 +237,7 @@ Distributed under the GPL-3.0 license. See [LICENSE](LICENSE) for more informati
 - [ ] Dark mode toggle 🌙
 - [ ] Filter by station services
 - [ ] National overview per region
-- [ ] Mobile PWA support
+- [x] Mobile PWA installation
 - [ ] Email reports for admins
 
 ---

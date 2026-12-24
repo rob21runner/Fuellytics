@@ -3,6 +3,7 @@ trackPageView("overview");
 let sessionStart = Date.now();
 
 window.addEventListener("beforeunload", () => {
+  if(!analyticsAllowed())return;
   const duration = Date.now() - sessionStart;
   const payload = {
     type: "leave",
@@ -62,10 +63,7 @@ if (fuelSelect) {
             msg.style.display = "inline";
             setTimeout(() => msg.style.display = "none", 1500);
         }
-        stationsCache.forEach(marker => map.removeLayer(marker));
-        stationsCache.clear();
-        lastFetchedBounds = null;
-        fetchStations();
+
     });
 }
 
@@ -87,12 +85,17 @@ async function fetchZonePrices(zoneType = 'region', fuel = 'SP95') {
   return await res.json();
 }
 
+let overviewRevision=0;
 async function loadOverviewData() {
+  const revision=++overviewRevision, summary=document.getElementById("summaryBox"), chart=document.getElementById("pricePlot");
+  const status=document.getElementById("overviewStatus"), retry=document.getElementById("overviewRetry");
+  summary.setAttribute("aria-busy","true");chart.setAttribute("aria-busy","true");status.hidden=true;retry.hidden=true;
   try {
     const [recapData, priceZones] = await Promise.all([
       fetchRecap(currentSelectedZone, currentFuel),
       fetchZonePrices(currentZoneType, currentFuel)
     ]);
+    if(revision!==overviewRevision)return;
     window.globalMinPrice = Math.min(...priceZones.map(z => z.valeur));
     window.globalMaxPrice = Math.max(...priceZones.map(z => z.valeur));
 
@@ -100,17 +103,17 @@ async function loadOverviewData() {
     updateSummary(recapData);
     updatePriceGraph(recapData);
     updateStationDetails(recapData);
-    updateMap(priceZones);
+    await updateMap(priceZones);
 
     document.getElementById("selectedZoneTitle").textContent = currentSelectedZone === "france" ? "France" : currentSelectedZone;
   } catch (err) {
-    console.error(err);
-  }
+    if(revision===overviewRevision){status.textContent="Statistiques momentanément indisponibles.";status.hidden=false;retry.hidden=false;}
+  } finally { if(revision===overviewRevision){summary.setAttribute("aria-busy","false");chart.setAttribute("aria-busy","false");} }
 }
 
 function updateSummary(data) {
   document.getElementById("stat-stations").textContent = data.station_count ?? '–';
-  document.getElementById("stat-avg-price").textContent = `${(data.avg_price?.at(-1)?.toFixed(3))}€` ?? '–';
+  document.getElementById("stat-avg-price").textContent = Number.isFinite(data.avg_price?.at(-1)) ? data.avg_price.at(-1).toFixed(3) + " €" : "—";
   document.getElementById("stat-economic").textContent = data.cheapest_ville ?? '–';
 }
 
@@ -235,12 +238,10 @@ function createMap() {
     maxBounds: [[41, -5], [51.5, 10]],
     maxBoundsViscosity: 1.0,
     zoomControl: false,
-    attributionControl: false
+    attributionControl: true
   });
 
-  L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap'
-  }).addTo(map);
+  window.FuelMapProvider.add(map);
 }
 
 async function loadGeoJson(type) {
@@ -320,14 +321,17 @@ document.getElementById("fuelSelect").addEventListener("change", e => {
 });
 
 document.getElementById("regionButton").addEventListener("click", () => {
-  currentZoneType = "region";
+  currentZoneType = "region"; currentSelectedZone="france";
+  document.getElementById("regionButton").setAttribute("aria-pressed","true");document.getElementById("departementButton").setAttribute("aria-pressed","false");
   loadOverviewData();
 });
 
 document.getElementById("departementButton").addEventListener("click", () => {
-  currentZoneType = "departement";
+  currentZoneType = "departement"; currentSelectedZone="france";
+  document.getElementById("regionButton").setAttribute("aria-pressed","false");document.getElementById("departementButton").setAttribute("aria-pressed","true");
   loadOverviewData();
 });
 
 // Démarrage
+document.getElementById("overviewRetry").addEventListener("click",loadOverviewData);
 window.addEventListener("load", loadOverviewData);

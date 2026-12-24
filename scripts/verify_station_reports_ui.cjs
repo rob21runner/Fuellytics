@@ -1,0 +1,68 @@
+/* Browser flow against the isolated database created by verify_station_reports_ui.py. */
+const {chromium}=require(require('node:path').resolve(__dirname,'../../RobCore/frontend/node_modules/playwright'));
+const assert=require('node:assert/strict');
+const origin=process.argv[2];
+const credentials={username:'qa-moderator',password:'local-report-qa'};
+
+(async()=>{
+    assert(origin&&/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)&&!origin.endsWith(':8010'));
+    const browser=await chromium.launch();
+    try {
+        const audiences=[
+            {width:1440,kind:'price',decision:'Marquer vérifié',archive:'verified'},
+            {width:390,kind:'location',decision:'Classer sans suite',archive:'dismissed'}
+        ];
+        for(const {width,kind,decision,archive} of audiences){
+            const visitor=await browser.newContext({viewport:{width,height:844}});
+            const page=await visitor.newPage();
+            const errors=[];
+            page.on('pageerror',error=>errors.push(error.message));
+            await page.goto(origin+'/#fuel=SP95&lat=48.85&lon=2.35&station=1',{waitUntil:'domcontentloaded'});
+            const reportLink=page.getByRole('button',{name:'Signaler une erreur',exact:true});
+            await reportLink.click();
+            const dialog=page.getByRole('dialog',{name:'Signaler une erreur'});
+            await dialog.waitFor();
+            const box=await dialog.boundingBox();
+            assert(box.x>=0&&box.x+box.width<=width+1&&box.height<844);
+            await dialog.getByLabel('Information à vérifier').selectOption(kind);
+            if(kind==='price'){
+                assert.equal(await dialog.getByLabel('Carburant').inputValue(),'SP95');
+                await dialog.getByLabel('Prix constaté (€/L)').fill('1,789');
+            }else{
+                assert.equal(await dialog.getByLabel('Carburant').isVisible(),false);
+                await dialog.getByLabel('Adresse ou emplacement correct').fill('<img src=x onerror=alert(1)> Entrée côté rue');
+            }
+            await page.screenshot({path:`.private/station-report-${width}.png`});
+            const submitted=page.waitForResponse(response=>response.url().endsWith('/stations/1/reports'));
+            await dialog.getByRole('button',{name:'Envoyer',exact:true}).click();
+            assert.equal((await submitted).status(),201);
+            await dialog.getByText('Signalement envoyé. Merci !').waitFor();
+            await dialog.getByRole('button',{name:'Fermer le signalement'}).click();
+            assert.deepEqual(errors,[]);
+            await visitor.close();
+
+            const staff=await browser.newContext({httpCredentials:credentials,viewport:{width,height:844}});
+            const admin=await staff.newPage();
+            admin.on('pageerror',error=>errors.push(error.message));
+            await admin.goto(origin+'/admin/reports');
+            const card=admin.locator('.review-entry');
+            await card.waitFor();
+            if(kind==='price'){
+                await card.getByText('Prix signalé · 1,789 €/L',{exact:true}).waitFor();
+                assert.match(await card.textContent(),/Source officielle.*1,799 €/);
+            }else{
+                assert.match(await card.locator('.review-details').textContent(),/<img src=x/);
+                assert.equal(await card.locator('img').count(),0);
+            }
+            await admin.screenshot({path:`.private/station-review-${width}.png`});
+            await card.getByRole('button',{name:decision,exact:true}).click();
+            await admin.getByText(/Aucun signalement dans cette liste/).waitFor();
+            await admin.getByLabel('Afficher',{exact:true}).selectOption(archive);
+            await admin.locator('.review-entry').getByText(/qa-moderator/).waitFor();
+            assert.equal(await card.getByRole('button',{name:decision,exact:true}).count(),0);
+            assert.deepEqual(errors,[]);
+            await staff.close();
+            console.log(`Station report and moderation passed at ${width}px`);
+        }
+    } finally {await browser.close();}
+})().catch(error=>{console.error(error);process.exit(1);});

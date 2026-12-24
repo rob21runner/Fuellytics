@@ -1,0 +1,342 @@
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
+from fastapi.testclient import TestClient
+from sqlalchemy import select, func
+from sqlalchemy.orm import Session
+
+import billing
+from db import get_db
+from models import Purchase, UserAccount, Entitlement, Device, MagicLink, PaymentEvent, Interaction
+from monetization import DEVICE_COOKIE, CONSENT_COOKIE, consent_value
+from routes import account, track
+from tests.test_data_path import database
+
+
+@pytest.fixture(autouse=True)
+def config(monkeypatch):
+    for key in ('SMTP_HOST','MAIL_FROM','ADS_ENABLED','AD_TITLE','AD_TEXT','AD_URL','AD_IMAGE'):
+        monkeypatch.delenv(key,raising=False)
+    monkeypatch.setenv('PUBLIC_BASE_URL','http://testserver')
+    monkeypatch.setenv('APP_SECRET','test-only-not-a-production-secret-0123456789')
+    monkeypatch.setenv('PAYMENTS_MODE','test')
+    monkeypatch.setenv('STRIPE_SECRET_KEY','sk_test_fixture')
+    monkeypatch.setenv('STRIPE_WEBHOOK_SECRET','whsec_fixture')
+    monkeypatch.setenv('LIVE_PAYMENTS_ENABLED','false')
+
+
+def client_for(database):
+    app=FastAPI();app.include_router(account.router);app.include_router(track.router)
+    from main import root
+    app.get('/',response_class=HTMLResponse)(root)
+    def session():
+        with Session(database) as db:yield db
+    app.dependency_overrides[get_db]=session
+    return TestClient(app,headers={'Origin':'http://testserver'})
+
+
+def fake_stripe(monkeypatch,calls):
+    def post(url,**kwargs):
+        assert url=='https://api.stripe.com/v1/checkout/sessions'
+        assert kwargs['timeout']==(5,15)
+        calls.append(kwargs)
+        oid=kwargs['data']['client_reference_id'].replace('-','')
+        return SimpleNamespace(raise_for_status=lambda:None,json=lambda:dict(id='cs_test_'+oid,url='https://checkout.stripe.com/c/pay/cs_test_'+oid,livemode=False))
+    monkeypatch.setattr(billing.requests,'post',post)
+
+
+def start(client,database,monkeypatch):
+    calls=[];fake_stripe(monkeypatch,calls)
+    response=client.post('/billing/checkout',headers={'Idempotency-Key':str(uuid4())})
+    assert response.status_code==200,response.text
+    with Session(database) as db:return db.scalar(select(Purchase).where(Purchase.id==calls[-1]['data']['client_reference_id']))
+
+
+def event_for(order,**changes):
+    obj=dict(id=order.stripe_session_id,client_reference_id=order.id,mode='payment',payment_status='paid',currency='eur',amount_total=200,
+        metadata=dict(product='ad_free',fuellytics_order_id=order.id),payment_intent='pi_'+order.id.replace('-',''),customer_details=dict(email='Alice@example.com'))
+    obj.update(changes)
+    return dict(id='evt_'+uuid4().hex,type='checkout.session.completed',livemode=False,data=dict(object=obj))
+
+
+def deliver(client,event,timestamp=None,secret=None):
+    raw=json.dumps(event,separators=(',',':')).encode();timestamp=int(time.time()) if timestamp is None else timestamp
+    signature=hmac.new((secret or os.environ['STRIPE_WEBHOOK_SECRET']).encode(),str(timestamp).encode()+b'.'+raw,hashlib.sha256).hexdigest()
+    return client.post('/billing/webhook',content=raw,headers={'Stripe-Signature':f't={timestamp},v1={signature}','Content-Type':'application/json'})
+
+
+def paid_user(database):
+    uid=str(uuid4())
+    with Session(database) as db:
+        db.add(UserAccount(id=uid,email=uid+'@example.com',created_at=billing.now()));db.flush()
+        db.add(Entitlement(id=str(uuid4()),user_id=uid,type='ad_free',status='active',livemode=False,provider='stripe',provider_payment_id='pi_'+uid,purchased_at=billing.now()));db.commit()
+    return uid
+
+
+def magic(database,uid,expired=False):
+    raw=secrets.token_urlsafe(32)
+    with Session(database) as db:
+        db.add(MagicLink(id=str(uuid4()),user_id=uid,livemode=False,token_hash=billing.digest(raw),expires_at=billing.now()+timedelta(minutes=-1 if expired else 15)));db.commit()
+    return raw
+
+
+def test_checkout_uses_fixed_price_origin_and_idempotency(database,monkeypatch):
+    client=client_for(database);calls=[];fake_stripe(monkeypatch,calls);key=str(uuid4())
+    assert client.post('/billing/checkout',headers={'Idempotency-Key':key,'Origin':'https://evil.example'}).status_code==403
+    response=client.post('/billing/checkout',headers={'Idempotency-Key':key},json={'amount':0,'premium':True})
+    assert response.status_code==200
+    assert calls[-1]['data']['line_items[0][price_data][unit_amount]']=='200'
+    assert calls[-1]['data']['line_items[0][price_data][currency]']=='eur'
+    assert calls[-1]['data']['adaptive_pricing[enabled]']=='false'
+    assert 'HttpOnly' in response.headers['set-cookie'] and 'SameSite=lax' in response.headers['set-cookie']
+    assert client.post('/billing/checkout',headers={'Idempotency-Key':key}).status_code==200
+    assert calls[0]['headers']['Idempotency-Key']==calls[1]['headers']['Idempotency-Key']
+    attacker=client_for(database)
+    assert attacker.post('/billing/checkout',headers={'Idempotency-Key':key}).status_code==403
+    with Session(database) as db:assert db.scalar(select(func.count()).select_from(Purchase))==1
+
+
+def test_payment_email_normalization_supports_international_domains():
+    assert billing.normalize_email(' Alice@Éxample.fr ')=='alice@xn--xample-9ua.fr'
+    assert billing.normalize_email('Céline@example.com')=='céline@example.com'
+    with pytest.raises(ValueError):billing.normalize_email('a@example.com\r\nBcc:someone@example.com')
+
+
+def test_loopback_checkout_returns_to_the_same_cookie_host(monkeypatch):
+    monkeypatch.setenv('PUBLIC_BASE_URL','http://127.0.0.1:8010')
+    calls=[];fake_stripe(monkeypatch,calls)
+    billing.stripe_checkout(SimpleNamespace(id=str(uuid4())),'http://localhost:8010')
+    assert calls[0]['data']['success_url'].startswith('http://localhost:8010/account')
+    billing.stripe_checkout(SimpleNamespace(id=str(uuid4())),'https://evil.example')
+    assert calls[1]['data']['success_url'].startswith('http://127.0.0.1:8010/account')
+
+
+@pytest.mark.parametrize('change',[dict(amount_total=199),dict(amount_total=201),dict(currency='usd'),dict(mode='subscription'),dict(metadata={})])
+def test_bad_amount_or_product_cannot_grant_entitlement(database,monkeypatch,change):
+    client=client_for(database);order=start(client,database,monkeypatch)
+    assert deliver(client,event_for(order,**change)).status_code==400
+    with Session(database) as db:
+        assert db.scalar(select(func.count()).select_from(Entitlement))==0
+        assert db.scalar(select(func.count()).select_from(PaymentEvent))==0
+
+
+def test_signature_expiry_and_live_test_isolation(database,monkeypatch):
+    client=client_for(database);order=start(client,database,monkeypatch);event=event_for(order)
+    assert deliver(client,event,secret='wrong-secret').status_code==400
+    assert deliver(client,event,timestamp=int(time.time())-301).status_code==400
+    event['livemode']=True
+    assert deliver(client,event).status_code==400
+    assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==202
+    assert client.get('/monetization/status').json()['ad_free'] is False
+
+
+def test_webhook_is_idempotent_and_redirect_alone_never_grants(database,monkeypatch):
+    client=client_for(database);order=start(client,database,monkeypatch)
+    assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==202
+    event=event_for(order,payment_status='unpaid');assert deliver(client,event).status_code==200
+    assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==202
+    event=event_for(order)
+    assert deliver(client,event).status_code==200
+    assert deliver(client,event).status_code==200
+    other=event_for(order);assert deliver(client,other).status_code==200
+    outsider=client_for(database)
+    assert outsider.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==403
+    first=client.post('/billing/activate',json={'session_id':order.stripe_session_id})
+    assert first.status_code==200 and first.json()['ad_free']
+    assert 'HttpOnly' in first.headers['set-cookie']
+    assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==200
+    state=client.get('/monetization/status').json();assert state['ad_free'] and not state['account']['email_verified']
+    token=client.cookies.get(DEVICE_COOKIE)
+    with Session(database) as db:
+        assert db.scalar(select(func.count()).select_from(Entitlement))==1
+        assert db.scalar(select(func.count()).select_from(Device))==1
+        assert db.scalar(select(Device.token_hash))==billing.digest(token)
+        assert db.scalar(select(UserAccount.email))=='alice@example.com'
+    monkeypatch.setenv('PAYMENTS_MODE','live')
+    assert client.get('/monetization/status').json()['ad_free'] is False
+    assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==403
+
+
+def test_magic_one_use_expiry_and_no_session_fixation(database):
+    uid=paid_user(database);client=client_for(database)
+    assert client.post('/account/activate',json={'token':magic(database,uid,expired=True)}).status_code==400
+    token=magic(database,uid)
+    client.cookies.set(DEVICE_COOKIE,'attacker-chosen-cookie',domain='testserver.local',path='/')
+    result=client.post('/account/activate',json={'token':token});assert result.status_code==200,result.text
+    assert client.cookies.get(DEVICE_COOKIE)!='attacker-chosen-cookie'
+    assert client.get('/monetization/status').json()['account']['email_verified']
+    assert client.post('/account/activate',json={'token':token}).status_code==400
+    with Session(database) as db:assert db.scalar(select(func.count()).select_from(Device))==1
+
+
+def test_device_limit_expired_slots_and_replacement(database):
+    uid=paid_user(database)
+    with Session(database) as db:
+        raw,expired=billing.activate_device(db,uid,'Expired');expired.last_seen_at=billing.now()-timedelta(days=366);db.commit()
+        for i in range(3):billing.activate_device(db,uid,'Device '+str(i));db.commit()
+    client=client_for(database);token=magic(database,uid)
+    blocked=client.post('/account/activate',json={'token':token})
+    assert blocked.status_code==409
+    devices=blocked.json()['detail']['devices'];assert len(devices)==3
+    result=client.post('/account/activate',json={'token':token,'replace_device_id':devices[0]['id']})
+    assert result.status_code==200,result.text
+    with Session(database) as db:
+        assert len(billing.active_devices(db,uid))==3
+        assert db.get(Device,devices[0]['id']).revoked_at is not None
+    own=result.json()['device_id']
+    assert client.post('/account/devices/'+own+'/revoke',json={}).status_code==200
+    assert client.get('/monetization/status').json()['ad_free'] is False
+
+
+def test_purchase_cookie_cannot_manage_an_existing_emails_other_devices(database,monkeypatch):
+    client=client_for(database);order=start(client,database,monkeypatch);assert deliver(client,event_for(order)).status_code==200
+    assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==200
+    with Session(database) as db:
+        uid=db.scalar(select(UserAccount.id));raw,other=billing.activate_device(db,uid,'Other',email_verified=True);db.commit();oid=other.id
+    assert client.post('/account/devices/'+oid+'/revoke',json={}).status_code==403
+    assert len(client.get('/monetization/status').json()['account']['devices'])==1
+
+
+def test_refund_is_idempotent_and_refund_before_purchase_stays_refunded(database,monkeypatch):
+    client=client_for(database);order=start(client,database,monkeypatch);paid=event_for(order)
+    refund=dict(id='evt_'+uuid4().hex,type='charge.refunded',livemode=False,data=dict(object=dict(refunded=True,payment_intent=paid['data']['object']['payment_intent'])))
+    assert deliver(client,refund).status_code==200
+    assert deliver(client,refund).status_code==200
+    assert deliver(client,paid).status_code==200
+    assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==403
+    with Session(database) as db:assert db.scalar(select(func.count()).select_from(Entitlement))==0
+
+
+def test_recovery_email_is_generic_and_only_token_hash_is_stored(database,monkeypatch):
+    uid=paid_user(database);sent=[]
+    monkeypatch.setenv('SMTP_HOST','smtp.fixture');monkeypatch.setenv('MAIL_FROM','noreply@example.com')
+    monkeypatch.setattr(billing,'send_magic',lambda email,token:sent.append((email,token)))
+    with Session(database) as db:email=db.get(UserAccount,uid).email
+    client=client_for(database)
+    known=client.post('/account/recovery',json={'email':email})
+    unknown=client.post('/account/recovery',json={'email':'nobody@example.com'})
+    assert known.status_code==unknown.status_code==200 and known.json()==unknown.json()
+    assert len(sent)==1
+    with Session(database) as db:assert db.scalar(select(MagicLink.token_hash))==billing.digest(sent[0][1])
+
+
+def test_ads_suppressed_server_side_and_consent_defaults_off(database,monkeypatch):
+    monkeypatch.setenv('ADS_ENABLED','true');monkeypatch.setenv('AD_TITLE','Sponsor </script><img src=x>')
+    monkeypatch.setenv('AD_URL','https://sponsor.example')
+    client=client_for(database)
+    assert client.get('/ads/banner').status_code==200
+    root=client.get('/');assert 'Sponsor </script><img' not in root.text
+    assert 'private, no-store'==root.headers['cache-control']
+    assert client.post('/track/',json={'type':'search'}).status_code==204
+    consent=client.post('/privacy/preferences',json={'analytics':True});assert consent.status_code==200
+    assert client.cookies.get(CONSENT_COOKIE)
+    uid=paid_user(database)
+    with Session(database) as db:raw,_=billing.activate_device(db,uid,'Test');db.commit()
+    client.cookies.set(DEVICE_COOKIE,raw)
+    assert client.get('/ads/banner').status_code==204
+    value=client.get('/monetization/status').json();assert value['ad_free'] and value['campaign'] is None
+
+
+def test_rate_limits_are_persistent(database,monkeypatch):
+    client=client_for(database);calls=[];fake_stripe(monkeypatch,calls)
+    for i in range(10):assert client.post('/billing/checkout',headers={'Idempotency-Key':str(uuid4())}).status_code==200
+    assert client.post('/billing/checkout',headers={'Idempotency-Key':str(uuid4())}).status_code==429
+    assert len(calls)==10
+
+
+def test_parallel_postgresql_activations_never_exceed_three(database):
+    if database.dialect.name!='postgresql':pytest.skip('PostgreSQL row locks required')
+    uid=paid_user(database)
+    def activate(index):
+        with Session(database) as db:
+            try:billing.activate_device(db,uid,'Concurrent '+str(index));db.commit();return True
+            except HTTPException as exc:db.rollback();assert exc.status_code==409;return False
+    with ThreadPoolExecutor(max_workers=4) as pool:results=list(pool.map(activate,range(4)))
+    assert sum(results)==3
+    with Session(database) as db:assert len(billing.active_devices(db,uid))==3
+
+
+def test_parallel_postgresql_magic_link_is_consumed_once(database):
+    if database.dialect.name!='postgresql':pytest.skip('PostgreSQL row locks required')
+    uid=paid_user(database);token=magic(database,uid)
+    def activate(_):
+        client=client_for(database)
+        return client.post('/account/activate',json={'token':token}).status_code
+    with ThreadPoolExecutor(max_workers=2) as pool:statuses=list(pool.map(activate,range(2)))
+    assert sorted(statuses)==[200,400]
+    with Session(database) as db:assert db.scalar(select(func.count()).select_from(Device))==1
+
+
+def test_refund_revokes_access_without_erasing_another_valid_purchase(database,monkeypatch):
+    client=client_for(database);order=start(client,database,monkeypatch)
+    event=event_for(order);assert deliver(client,event).status_code==200
+    assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==200
+    second_client=client_for(database);second=start(second_client,database,monkeypatch)
+    second_event=event_for(second);assert deliver(second_client,second_event).status_code==200
+    for index,payment in enumerate([event,second_event]):
+        refund=dict(id='evt_'+uuid4().hex,type='charge.refunded',livemode=False,data=dict(object=dict(refunded=True,payment_intent=payment['data']['object']['payment_intent'])))
+        assert deliver(client,refund).status_code==200
+        assert client.get('/monetization/status').json()['ad_free']==(index==0)
+
+
+def test_paid_checkout_retry_recovers_activation_without_a_second_charge(database,monkeypatch):
+    client=client_for(database);order=start(client,database,monkeypatch)
+    assert deliver(client,event_for(order)).status_code==200
+    def no_second_charge(*args,**kwargs):raise AssertionError('Already paid checkout must not call Stripe')
+    monkeypatch.setattr(billing.requests,'post',no_second_charge)
+    response=client.post('/billing/checkout',headers={'Idempotency-Key':order.request_key})
+    assert response.status_code==200 and response.json()['activation_session_id']==order.stripe_session_id
+    assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==200
+
+
+def test_revoked_purchase_device_cannot_be_resurrected_with_old_checkout(database,monkeypatch):
+    client=client_for(database);order=start(client,database,monkeypatch)
+    assert deliver(client,event_for(order)).status_code==200
+    activated=client.post('/billing/activate',json={'session_id':order.stripe_session_id}).json()
+    assert client.post('/account/devices/'+activated['device_id']+'/revoke',json={}).status_code==200
+    assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==403
+
+
+def test_consented_analytics_never_store_precise_location(database):
+    client=client_for(database)
+    assert client.post('/privacy/preferences',json={'analytics':True}).status_code==200
+    payload=dict(userId=str(uuid4()),type='stationClick',page='map',data=dict(stationId=123,latitude=43.5,longitude=5.2,search='private address',nested={'lat':43.5}))
+    assert client.post('/track/',json=payload).status_code==200
+    with Session(database) as db:assert db.scalar(select(Interaction.data))=={'stationId':123}
+    assert client.post('/privacy/preferences',json={'analytics':False}).status_code==200
+    assert client.post('/track/',json=payload).status_code==204
+    with Session(database) as db:assert db.scalar(select(func.count()).select_from(Interaction))==1
+
+
+def test_mail_failure_does_not_reveal_whether_an_address_bought(database,monkeypatch):
+    uid=paid_user(database)
+    monkeypatch.setenv('SMTP_HOST','smtp.fixture');monkeypatch.setenv('MAIL_FROM','noreply@example.com')
+    def unavailable(*args):raise OSError('sensitive-provider-error')
+    monkeypatch.setattr(billing,'send_magic',unavailable)
+    with Session(database) as db:email=db.get(UserAccount,uid).email
+    client=client_for(database)
+    a=client.post('/account/recovery',json={'email':email});b=client.post('/account/recovery',json={'email':'unknown@example.com'})
+    assert a.status_code==b.status_code==200 and a.json()==b.json()
+    with Session(database) as db:assert db.scalar(select(MagicLink.used_at)) is not None
+
+
+def test_checkout_email_alone_cannot_disclose_other_device_names(database,monkeypatch):
+    client=client_for(database);order=start(client,database,monkeypatch)
+    assert deliver(client,event_for(order)).status_code==200
+    with Session(database) as db:
+        uid=db.scalar(select(UserAccount.id))
+        for i in range(3):billing.activate_device(db,uid,'Private device '+str(i));db.commit()
+    response=client.post('/billing/activate',json={'session_id':order.stripe_session_id})
+    assert response.status_code==409 and response.json()['detail']['code']=='device_limit'
+    assert 'devices' not in response.json()['detail'] and 'Private device' not in response.text

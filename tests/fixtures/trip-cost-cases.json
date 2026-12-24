@@ -1,0 +1,170 @@
+[
+  {
+    "inputs": [
+      30,
+      6,
+      1.7,
+      1.8,
+      20,
+      4
+    ],
+    "expected": {
+      "pump_cost": 51.0,
+      "trip_fuel_liters": 1.2,
+      "trip_cost": 2.16,
+      "extra_route_distance_km": 16.0,
+      "detour_cost": 1.73,
+      "pump_saving": 3.0,
+      "net_saving": 1.27,
+      "break_even_liters": 17.28,
+      "total_cost": 53.16
+    }
+  },
+  {
+    "inputs": [
+      40,
+      6.5,
+      1.739,
+      1.899,
+      12.3456,
+      3.2
+    ],
+    "expected": {
+      "pump_cost": 69.56,
+      "trip_fuel_liters": 0.8025,
+      "trip_cost": 1.52,
+      "extra_route_distance_km": 9.146,
+      "detour_cost": 1.13,
+      "pump_saving": 6.4,
+      "net_saving": 5.27,
+      "break_even_liters": 7.06,
+      "total_cost": 71.08
+    }
+  },
+  {
+    "inputs": [
+      30,
+      6,
+      1.8,
+      1.8,
+      4,
+      4
+    ],
+    "expected": {
+      "pump_cost": 54.0,
+      "trip_fuel_liters": 0.24,
+      "trip_cost": 0.43,
+      "extra_route_distance_km": 0.0,
+      "detour_cost": 0.0,
+      "pump_saving": 0.0,
+      "net_saving": 0.0,
+      "break_even_liters": null,
+      "total_cost": 54.43
+    }
+  },
+  {
+    "inputs": [
+      30,
+      6,
+      1.9,
+      1.8,
+      20,
+      4
+    ],
+    "expected": {
+      "pump_cost": 57.0,
+      "trip_fuel_liters": 1.2,
+      "trip_cost": 2.16,
+      "extra_route_distance_km": 16.0,
+      "detour_cost": 1.73,
+      "pump_saving": -3.0,
+      "net_saving": -4.73,
+      "break_even_liters": null,
+      "total_cost": 59.16
+    }
+  },
+  {
+    "inputs": [
+      5,
+      6.5,
+      1.8,
+      1.799,
+      0,
+      0
+    ],
+    "expected": {
+      "pump_cost": 9.0,
+      "trip_fuel_liters": 0.0,
+      "trip_cost": 0.0,
+      "extra_route_distance_km": 0.0,
+      "detour_cost": 0.0,
+      "pump_saving": -0.01,
+      "net_saving": -0.01,
+      "break_even_liters": null,
+      "total_cost": 9.0
+    }
+  },
+  {
+    "inputs": [
+      30.5,
+      7.1,
+      1.999,
+      2.001,
+      12.001,
+      10.0005
+    ],
+    "expected": {
+      "pump_cost": 60.97,
+      "trip_fuel_liters": 0.8521,
+      "trip_cost": 1.7,
+      "extra_route_distance_km": 2.001,
+      "detour_cost": 0.28,
+      "pump_saving": 0.06,
+      "net_saving": -0.22,
+      "break_even_liters": 142.11,
+      "total_cost": 62.67
+    }
+  },
+  {
+    "inputs": [
+      1,
+      1,
+      1,
+      1,
+      0.005,
+      0
+    ],
+    "expected": {
+      "pump_cost": 1.0,
+      "trip_fuel_liters": 0.0001,
+      "trip_cost": 0.0,
+      "extra_route_distance_km": 0.005,
+      "detour_cost": 0.0,
+      "pump_saving": 0.0,
+      "net_saving": -0.0,
+      "break_even_liters": null,
+      "total_cost": 1.0
+    }
+  },
+  {
+    "inputs": [
+      200,
+      50,
+      2.1,
+      2.2,
+      100,
+      1
+    ],
+    "expected": {
+      "pump_cost": 420.0,
+      "trip_fuel_liters": 50.0,
+      "trip_cost": 110.0,
+      "extra_route_distance_km": 99.0,
+      "detour_cost": 108.9,
+      "pump_saving": 20.0,
+      "net_saving": -88.9,
+      "break_even_liters": 1089.0,
+      "total_cost": 530.0
+    }
+  }
+]

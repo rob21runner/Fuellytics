@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Fuellytics every thirty minutes
+
+[Timer]
+OnCalendar=*-*-* *:00,30:00
+RandomizedDelaySec=30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

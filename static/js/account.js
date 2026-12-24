@@ -1,0 +1,79 @@
+(function(){
+    const query=new URLSearchParams(location.search),hash=new URLSearchParams(location.hash.slice(1));
+    let magic=hash.get('magic'),session=query.get('session_id'),requestKey=crypto.randomUUID();
+    let paymentMode=null;
+    history.replaceState(null,'','/account');
+    const $=id=>document.getElementById(id);
+    async function api(path,body){
+        const response=await fetch(path,{method:body===undefined?'GET':'POST',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+        const data=await response.json();
+        if(!response.ok){const error=new Error(typeof data.detail==='string'?data.detail:data.detail?.message||'Demande indisponible.');error.detail=data.detail;throw error;}
+        return data;
+    }
+    function row(device,current=false){
+        const box=document.createElement('div');box.className='device-row';const copy=document.createElement('div');
+        const name=document.createElement('strong');name.textContent=device.label+(current?' · cet appareil':'');
+        const date=document.createElement('small');date.textContent='Dernière utilisation : '+new Date(device.last_seen_at).toLocaleDateString('fr-FR');copy.append(name,date);box.append(copy);return box;
+    }
+    async function load(){
+        const state=await api('/monetization/status');
+        paymentMode=state.payment_mode;
+        $('buyAdFree').hidden=state.ad_free;$('buyAdFree').disabled=!state.checkout_ready;
+        $('paymentMode').hidden=state.payment_mode!=='test'||!state.checkout_ready;
+        $('purchaseStatus').textContent=state.ad_free?'Sans publicité activé sur cet appareil.':state.checkout_ready?'Paiement sécurisé · achat unique, sans abonnement.':'L’achat n’est pas encore disponible.';
+        $('sendRecovery').disabled=!state.recovery_ready;
+        if(!state.recovery_ready)$('recoveryStatus').textContent='La restauration par e-mail n’est pas encore disponible.';
+        $('devicesSection').hidden=!state.account;$('devicesList').replaceChildren();
+        if(state.account){
+            $('accountEmail').textContent=state.account.email;$('recoveryEmail').value=state.account.email;
+            $('verifyEmailNote').hidden=state.account.email_verified;
+            for(const device of state.account.devices){
+                const box=row(device,device.id===state.account.current_device_id),button=document.createElement('button');button.type='button';button.textContent='Révoquer';
+                button.onclick=async()=>{try{await api('/account/devices/'+encodeURIComponent(device.id)+'/revoke',{});await load();}catch(e){$('purchaseStatus').textContent=e.message;}};box.append(button);$('devicesList').append(box);
+            }
+        }
+        return state;
+    }
+    $('buyAdFree').onclick=async()=>{
+        $('buyAdFree').disabled=true;
+        try{
+            const response=await fetch('/billing/checkout',{method:'POST',headers:{'Idempotency-Key':requestKey}}),data=await response.json();
+            if(!response.ok)throw new Error(data.detail||'Paiement indisponible.');
+            if(data.activation_session_id){session=data.activation_session_id;await confirmPayment();return;}
+            const url=new URL(data.url);if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com')throw new Error('Adresse de paiement invalide.');
+            if(paymentMode==='test'||paymentMode==='live')window.trackEvent?.('checkoutStart',{mode:paymentMode});
+            location.assign(url.href);
+        }catch(e){$('purchaseStatus').textContent=e.message;$('buyAdFree').disabled=false;}
+    };
+    $('recoveryForm').onsubmit=async event=>{
+        event.preventDefault();$('sendRecovery').disabled=true;
+        try{const result=await api('/account/recovery',{email:$('recoveryEmail').value});$('recoveryStatus').textContent=result.message;}
+        catch(e){$('recoveryStatus').textContent=e.message;}
+        finally{$('sendRecovery').disabled=false;}
+    };
+    async function activate(replace){
+        $('activateMagic').disabled=true;
+        try{
+            await api('/account/activate',{token:magic,...(replace?{replace_device_id:replace}:{})});magic=null;
+            $('magicActivation').hidden=true;await load();
+        }catch(e){
+            if(e.detail?.code==='device_limit'){
+                $('replaceDevices').replaceChildren();
+                for(const device of e.detail.devices){const box=row(device),button=document.createElement('button');button.type='button';button.textContent='Remplacer';button.onclick=()=>activate(device.id);box.append(button);$('replaceDevices').append(box);}
+            }
+            $('purchaseStatus').textContent=e.message;$('activateMagic').disabled=false;
+        }
+    }
+    $('activateMagic').onclick=()=>activate();
+    if(magic)$('magicActivation').hidden=false;
+    async function confirmPayment(){
+        for(let attempt=0;attempt<15;attempt++){
+            const result=await api('/billing/activate',{session_id:session});
+            if(!result.pending){session=null;await load();return;}
+            $('purchaseStatus').textContent='Confirmation du paiement en cours…';
+            await new Promise(resolve=>setTimeout(resolve,1000));
+        }
+        $('purchaseStatus').textContent='La confirmation prend plus de temps. Vous pourrez restaurer votre achat par e-mail.';
+    }
+    load().then(()=>session?confirmPayment():null).catch(e=>{$('purchaseStatus').textContent=e.message;});
+})();

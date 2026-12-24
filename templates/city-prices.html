@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>$title</title>
+    <meta name="description" content="$description">
+    $canonical
+    $robots
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/static/css/city-prices.css?v=2">
+    <link rel="stylesheet" href="/static/css/monetization.css?v=2">
+<link rel="stylesheet" href="/static/css/finalization.css?v=1">
+</head>
+<body data-city="$city">
+    <header class="city-header">
+        <div class="city-shell">
+            <a href="/" aria-label="Fuellytics, carte"><img src="/static/img/fuellytics_name.svg" width="130" height="38" alt="Fuellytics"></a>
+            <nav aria-label="Navigation principale">
+                <a href="/">Carte</a>
+                <a href="/prix-carburant">Villes</a>
+                <a href="/overview">Stats</a>
+            </nav>
+        </div>
+    </header>
+    <main class="city-shell">$body</main>
+    <footer class="city-shell city-footer">
+        <a href="/about">À propos de Fuellytics</a> · <a href="/about#privacy" data-privacy-settings>Confidentialité</a>
+    </footer>
+    <script src="/static/js/monetization.js?v=3"></script>
+    <script src="/static/js/base.js?v=0.3"></script>
+    <script src="/static/js/city-analytics.js?v=1"></script>
+    <script src="/static/js/city-trend.js?v=1"></script>
+</body>
+</html>

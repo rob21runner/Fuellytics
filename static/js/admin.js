@@ -1,8 +1,13 @@
 let daysRange = 7;
-let startDate = new Date();
-startDate.setDate(startDate.getDate() - daysRange);
-let endDate = new Date();
-endDate.setDate(endDate.getDate());
+const parisDate = new Intl.DateTimeFormat('fr-FR', {year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Paris'});
+function parisToday() {
+    const parts = Object.fromEntries(parisDate.formatToParts(new Date()).map(({type, value}) => [type, value]));
+    return new Date(Date.UTC(+parts.year, +parts.month - 1, +parts.day));
+}
+const moveDay = (date, days) => new Date(date.getTime() + days * 86400000);
+let endDate = parisToday();
+let startDate = moveDay(endDate, 1 - daysRange);
+let adminRequest = null, visitMap = null;
 
 const API_BASE_URL = `${window.location.protocol}//${window.location.host}`;
 
@@ -11,25 +16,32 @@ function formatDate(date) {
 }
 
 function updatePeriodLabel() {
-    const options = { day: '2-digit', month: 'short', year: 'numeric' };
+    const options = { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' };
     const startStr = startDate.toLocaleDateString('fr-FR', options);
     const endStr = endDate.toLocaleDateString('fr-FR', options);
     document.getElementById("periodLabel").textContent = `${startStr} – ${endStr}`;
+    document.getElementById("nextPeriod").disabled = endDate >= parisToday();
+    document.querySelectorAll('.range-buttons button').forEach(button =>
+        button.setAttribute('aria-pressed', String(Number(button.dataset.range) === daysRange)));
 }
 
 function loadAdminData() {
     updatePeriodLabel();
     const params = `from=${formatDate(startDate)}&to=${formatDate(endDate)}`;
-    fetch(`${API_BASE_URL}/api/admin/data?${params}`)
-        .then(res => res.json())
+    window.loadProductStats(params);
+    adminRequest?.abort();
+    const controller = new AbortController();
+    adminRequest = controller;
+    fetch(`${API_BASE_URL}/api/admin/data?${params}`, {cache: 'no-store', signal: controller.signal})
+        .then(res => res.ok ? res.json() : null)
         .then(data => {
-            if (!Array.isArray(data)) return;
+            if (!Array.isArray(data) || controller.signal.aborted) return;
             renderSummaryStats(data);
             renderUserGraph(data);
             renderPathTable(data);
             renderGeolocPie(data);
-            renderVisitMap(data); // à compléter si tu veux heatmap ou densité
-        });
+            renderVisitMap(data, controller.signal);
+        }).catch(() => {});
 }
 
 function renderSummaryStats(data) {
@@ -131,12 +143,11 @@ function renderPathTable(data) {
     table.innerHTML = "";
     sorted.forEach(([path, count], i) => {
         const row = document.createElement("tr");
-        row.innerHTML = `
-      <td>#${i + 1}</td>
-      <td>${path}</td>
-      <td>${count}</td>
-      <td>${((count / total) * 100).toFixed(1)}%</td>
-    `;
+        for (const value of [`#${i + 1}`, path, count, `${((count / total) * 100).toFixed(1)}%`]) {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.append(cell);
+        }
         table.appendChild(row);
     });
 }
@@ -187,8 +198,9 @@ function getColor(intensity) {
     return '#313695';
 }
 
-function renderVisitMap(data) {
-    const visitMap = L.map("visitMap", {
+function renderVisitMap(data, signal) {
+    visitMap?.remove();
+    const currentMap = L.map("visitMap", {
         center: [46.5, 2.5],
         zoom: 5,
         zoomControl: false,
@@ -197,18 +209,20 @@ function renderVisitMap(data) {
         attributionControl: false
     });
 
+    visitMap = currentMap;
     L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap'
-    }).addTo(visitMap);
+    }).addTo(currentMap);
 
     const coords = data
         .filter(e => e.data && e.data.latitude && e.data.longitude)
         .map(e => [parseFloat(e.data.longitude), parseFloat(e.data.latitude)]) // GeoJSON = [lon, lat]
         .filter(([lon, lat]) => !isNaN(lat) && !isNaN(lon));
 
-    fetch("/static/regions.geojson")
+    fetch("/static/regions.geojson", {signal})
         .then(res => res.json())
         .then(geojson => {
+            if (signal.aborted || visitMap !== currentMap) return;
             const regionCounts = {};
 
             geojson.features.forEach(feature => {
@@ -244,23 +258,30 @@ function renderVisitMap(data) {
                     const count = regionCounts[name];
                     layer.bindTooltip(`${name}<br>${count} visite(s)`, { sticky: true });
                 }
-            }).addTo(visitMap);
-        });
+            }).addTo(currentMap);
+        }).catch(() => {});
 
 }
 
 document.getElementById("prevPeriod").addEventListener("click", () => {
-    endDate.setDate(startDate.getDate() - 1);
-    startDate.setDate(endDate.getDate() - daysRange);
+    endDate = moveDay(startDate, -1);
+    startDate = moveDay(endDate, 1 - daysRange);
     loadAdminData();
 });
 
 document.getElementById("nextPeriod").addEventListener("click", () => {
-    startDate.setDate(endDate.getDate() + 1);
-    endDate.setDate(startDate.getDate() + daysRange);
+    const nextEnd = moveDay(endDate, daysRange);
+    endDate = nextEnd > parisToday() ? parisToday() : nextEnd;
+    startDate = moveDay(endDate, 1 - daysRange);
     loadAdminData();
 });
 
-updatePeriodLabel();
+document.querySelectorAll('.range-buttons button').forEach(button => button.addEventListener('click', () => {
+    daysRange = Number(button.dataset.range);
+    endDate = parisToday();
+    startDate = moveDay(endDate, 1 - daysRange);
+    loadAdminData();
+}));
+
 loadAdminData();
 

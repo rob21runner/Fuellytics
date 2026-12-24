@@ -1,0 +1,16 @@
+[Unit]
+Description=Fuellytics offline OSM brand and location enrichment
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=fuellytics
+WorkingDirectory=/srv/fuellytics
+EnvironmentFile=/etc/fuellytics/runtime.env
+StateDirectory=fuellytics
+StateDirectoryMode=0700
+ExecStart=/srv/fuellytics/.venv/bin/python enrich_stations.py --download --apply --source /var/lib/fuellytics/osm-fuel.csv.bz2 --report /var/lib/fuellytics/enrichment-report.json
+TimeoutStartSec=300
+NoNewPrivileges=true
+PrivateTmp=true

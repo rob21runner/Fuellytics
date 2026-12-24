@@ -1,0 +1,74 @@
+[
+  {
+    "asset": "intermarche.svg",
+    "title": "Intermarché logo 2009 classic.svg",
+    "source": "https://commons.wikimedia.org/wiki/File:Intermarch%C3%A9_logo_2009_classic.svg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/9/96/Intermarch%C3%A9_logo_2009_classic.svg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "Public domain",
+    "artist": "<a href=\"https://en.wikipedia.org/wiki/Les_Mousquetaires\" class=\"extiw\" title=\"en:Les Mousquetaires\">Les Mousquetaires</a>",
+    "sha256": "1fe6fc2b876ce9322488f898d2de13195c3abdc70021186c06d4f44dfcf70908"
+  },
+  {
+    "asset": "leclerc.svg",
+    "title": "E.Leclerc logo.svg",
+    "source": "https://commons.wikimedia.org/wiki/File:E.Leclerc_logo.svg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/14/E.Leclerc_logo.svg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "Public domain",
+    "artist": "E.Leclerc",
+    "sha256": "387a1c658a800edf3e9a4d231f1d1e6465d0c268375f9534417d757ac754884b"
+  },
+  {
+    "asset": "totalenergies.svg",
+    "title": "TotalEnergies wordmark (2021-present).svg",
+    "source": "https://commons.wikimedia.org/wiki/File:TotalEnergies_wordmark_(2021-present).svg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/TotalEnergies_wordmark_%282021-present%29.svg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "Public domain",
+    "artist": "™/®TotalEnergies SE",
+    "sha256": "4bf2adc55ed00194bfdf3aab6e9d85f691cc5b76dd483a52aa40a1b92a24a4be"
+  },
+  {
+    "asset": "total.svg",
+    "title": "Total wordmark (2003-2021).svg",
+    "source": "https://commons.wikimedia.org/wiki/File:Total_wordmark_(2003-2021).svg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/e/ed/Total_wordmark_%282003-2021%29.svg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "Public domain",
+    "artist": "™/®Total SE",
+    "sha256": "772fb07724fa18ca4af515e180764691fc68bc82059e2e0649f9704fa60ec7fa"
+  },
+  {
+    "asset": "esso.svg",
+    "title": "Esso textlogo.svg",
+    "source": "https://commons.wikimedia.org/wiki/File:Esso_textlogo.svg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/2/22/Esso_textlogo.svg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "Public domain",
+    "artist": "ExxonMobil",
+    "sha256": "980c40440046cdaa32707a70a3129dfa9fb96dd3061798c8801edc386281f286"
+  },
+  {
+    "asset": "avia.svg",
+    "title": "AVIA International logo.svg",
+    "source": "https://commons.wikimedia.org/wiki/File:AVIA_International_logo.svg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/AVIA_International_logo.svg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "Public domain",
+    "artist": "Unknown author<span style=\"display: none;\">Unknown author</span>",
+    "sha256": "1af125ad94ce018d78aebd31ceafa7a93653c694321b0443b73f9220087c218b"
+  },
+  {
+    "asset": "eni.svg",
+    "title": "Eni wordmark.svg",
+    "source": "https://commons.wikimedia.org/wiki/File:Eni_wordmark.svg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/7/78/Eni_wordmark.svg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "Public domain",
+    "artist": "Eni SpA",
+    "sha256": "657c0179ae046bb90848f30b5aff9cbe78386170d10b49c37f613e6630feda4b"
+  },
+  {
+    "asset": "elan.svg",
+    "title": "Logo Elan.svg",
+    "source": "https://commons.wikimedia.org/wiki/File:Logo_Elan.svg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/0/02/Logo_Elan.svg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "Public domain",
+    "artist": "",
+    "sha256": "08ec24bcd5f9252a0590365ad3e6387c33096b39ab80b2106a01bec65d5b376d"
+  }
+]

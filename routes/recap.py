@@ -1,27 +1,46 @@
 import os
 import json
-from fastapi import APIRouter, Query
-from models import Station, Prix
+import logging
+import tempfile
+from fastapi import APIRouter, Query, Response, HTTPException
+from typing import Literal
+from statistics import median
+from fuel_data import FUELS, utc
+from models import Station, Prix, StationFuelCurrent
 from datetime import datetime, timedelta, timezone
 from fastapi.responses import JSONResponse
 from collections import defaultdict
 from db import SessionLocal
-import logger
 
 router = APIRouter()
 
 
 DATA_DIR = "static/recap"
+log = logging.getLogger("fuellytics.recap")
+
+
+def publish_recap(path, data):
+    # Readers keep the previous complete JSON until the new file is published.
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=os.path.dirname(path),
+                                         prefix=".recap-", suffix=".tmp", delete=False) as stream:
+            temporary = stream.name
+            json.dump(data, stream, ensure_ascii=False, indent=2)
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None and os.path.exists(temporary):
+            os.unlink(temporary)
 
 def calculate_zones():
-    task = logger.log_info_start("Calculating new data",
-                                 f"Calculating data recap\n\nAutomatic update {datetime.now(timezone.utc).strftime('%I%p').lower()}")
+    log.info("Rebuilding recap from committed fuel data")
     db : SessionLocal = SessionLocal()
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
 
         fuels = ['SP95', 'SP98', 'E10', 'E85', 'GAZOLE', 'GPLC']
         today = datetime.now(timezone.utc).date()
+        old_price_cutoff = datetime.now(timezone.utc) - timedelta(seconds=int(os.getenv("PRICE_STALE_SECONDS", "604800")))
         days = [today - timedelta(days=i) for i in reversed(range(7))]
 
         for fuel in fuels:
@@ -46,6 +65,39 @@ def calculate_zones():
                     day = price.date_maj.date()
                     if day in days:
                         prices_by_day[day].append(price)
+
+            # Immutable upstream history is not a daily snapshot. Today's recap
+            # must include all currently available prices, including older updates.
+            from types import SimpleNamespace
+            current = db.query(StationFuelCurrent).filter(
+                StationFuelCurrent.fuel_type == fuel,
+                StationFuelCurrent.is_available.is_(True),
+                StationFuelCurrent.price.is_not(None),
+            ).all()
+            prices_by_day[today] = [SimpleNamespace(station_id=p.station_id, valeur=p.price) for p in current]
+
+            # Separate current aggregates by zone type: region and department
+            # names can coincide (e.g. Guadeloupe), unlike the legacy recap keys.
+            groups = {"region": defaultdict(list), "departement": defaultdict(list)}
+            for price in current:
+                station = stations_by_id.get(price.station_id)
+                if station:
+                    for level, name in (("region", station.region), ("departement", station.departement)):
+                        if name:
+                            groups[level][name].append(price)
+            def current_stats(rows):
+                values = [row.price for row in rows]
+                return {"station_count": len(values), "avg_price": round(sum(values)/len(values), 3),
+                        "min_price": min(values), "max_price": max(values), "median_price": median(values),
+                        "outdated_price_count": sum(row.price_updated_at is None or utc(row.price_updated_at) < old_price_cutoff
+                            for row in rows)} if values else {}
+            map_zones = {level: {name: current_stats(values) for name, values in zones.items()} for level, zones in groups.items()}
+            map_zones["france"] = current_stats(current)
+            recap["map_zones"] = map_zones
+            recap["_meta"] = {"calculated_at": datetime.now(timezone.utc).isoformat(),
+                              "source_seen_at": max((utc(price.source_seen_at) for price in current), default=None)}
+            if recap["_meta"]["source_seen_at"]:
+                recap["_meta"]["source_seen_at"] = recap["_meta"]["source_seen_at"].isoformat()
 
             all_region_keys = set()
             all_departement_keys = set()
@@ -123,12 +175,12 @@ def calculate_zones():
 
             for region in all_region_keys:
                 if recap[region]["avg_price"]:
-                    avg = round(sum(recap[region]["avg_price"]) / len(recap[region]["avg_price"]), 3)
+                    avg = recap[region]["avg_price"][-1]
                     avg_region_price.append({"nom": region, "valeur": avg})
 
             for dept in all_departement_keys:
                 if recap[dept]["avg_price"]:
-                    avg = round(sum(recap[dept]["avg_price"]) / len(recap[dept]["avg_price"]), 3)
+                    avg = recap[dept]["avg_price"][-1]
                     avg_departement_price.append({"nom": dept, "valeur": avg})
 
             # Ajout au recap
@@ -136,13 +188,11 @@ def calculate_zones():
             recap["avg_departement_price"] = avg_departement_price
 
             output_path = os.path.join(DATA_DIR, f"{fuel}.json")
-            with open(output_path, "w", encoding="utf-8") as f:
-                json.dump(recap, f, ensure_ascii=False, indent=2)
-        task.update("Success",
-                f"Calculated new data !\n\nAutomatic update {datetime.now(timezone.utc).strftime('%I%p').lower()}")
+            publish_recap(output_path, recap)
+        log.info("Recap published for all fuels")
     except Exception as e:
-        task.update("Failed", "Check error log for details.")
-        logger.log_error(e, context="While processing data in calculate_zones()")
+        log.exception("Recap rebuild failed; committed fuel data remains available")
+        raise
 
     finally:
         db.close()
@@ -177,6 +227,19 @@ async def get_recap(
     }
 
     return response
+
+
+@router.get("/map/zones")
+def map_zones(response: Response, zone_type: Literal["region", "departement"] = "region", fuel: str = Query("E10", min_length=2, max_length=8)):
+    from map_stats import aggregate_response
+    fuel = fuel.upper()
+    if fuel not in FUELS:
+        raise HTTPException(422, "Unsupported fuel")
+    result = aggregate_response(fuel, zone_type)
+    if result is None:
+        raise HTTPException(503, "Statistiques indisponibles")
+    response.headers["Cache-Control"] = "public, max-age=30"
+    return result
 
 @router.get("/recap/price")
 async def get_recap_price(

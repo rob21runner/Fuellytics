@@ -1,0 +1,16 @@
+name: fuellytics-routing
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    command: [osrm-routed, --algorithm, mld, --mmap, --threads, '2', --max-viaroute-size, '3', --verbosity, WARNING, /data/france-roads.osrm]
+    ports: ['127.0.0.1:55000:5000']
+    volumes: ['/srv/fuellytics-routing/data:/data:ro']
+    mem_limit: 3g
+    cpus: 2
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    logging:
+      driver: local
+      options: {max-size: 5m, max-file: '2'}

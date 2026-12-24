@@ -1,12 +1,12 @@
 {
   "name": "Fuellytics",
   "short_name": "Fuellytics",
+  "lang": "fr",
   "description": "Suivez les prix des carburants en France avec précision et style.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "rgb(255,255,255)",
-  "orientation": "portrait",
+  "theme_color": "#f4f5f6",
   "icons": [
     {
       "src": "/static/img/icons/icon-192x192.png",
@@ -28,5 +28,9 @@
     }
   ],
   "scope": "/",
-  "id": "/?source=pwa"
+  "id": "/?source=pwa",
+  "shortcuts": [
+    {"name": "Mes favoris", "url": "/#favoris"},
+    {"name": "Prix par ville", "url": "/prix-carburant"}
+  ]
 }

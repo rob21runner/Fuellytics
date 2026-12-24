@@ -1,19 +1,21 @@
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, Request, Response
 from contextlib import asynccontextmanager
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, FileResponse
-from apscheduler.schedulers.background import BackgroundScheduler
+from starlette.middleware.gzip import GZipMiddleware
 import os
+import re
+from html import unescape
+from public_pages import metadata, indexing_enabled, map_config
 
 from dotenv import load_dotenv
 load_dotenv(dotenv_path="./.env")
 
-from routes import stations, track, admin, recap
-from db import Base, engine, SessionLocal
-from fetch_data import fetch_and_store
+from routes import stations, track, admin, recap, trips, account, cities, reports, push, sharing
+from db import engine, get_db
+from sqlalchemy.orm import Session
 from logger import log_status, log_info_start, log_error
 
-Base.metadata.create_all(bind=engine)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -22,33 +24,69 @@ async def lifespan(app: FastAPI):
     await log_status(False)
 
 app = FastAPI(lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
+
+@app.middleware('http')
+async def private_account_responses(request,call_next):
+    response=await call_next(request)
+    path = request.url.path
+    if (path.startswith(('/account','/billing','/monetization','/privacy','/ads','/track',
+                         '/admin','/api/admin/','/price-notifications/')) or
+            (path.startswith('/stations/') and path.endswith('/reports'))):
+        account.private(response)
+    if not indexing_enabled() or (path not in ("/","/overview","/about") and not path.startswith("/prix-carburant")):
+        response.headers["X-Robots-Tag"]="noindex, nofollow"
+    return response
+
+def render_public_template(name,path):
+    with open(f"templates/{name}.html",encoding="utf-8") as f:
+        html=f.read()
+    title=unescape(re.search(r"<title>(.*?)</title>",html).group(1))
+    description=unescape(re.search(r'<meta name="description" content="([^"]*)"',html).group(1))
+    return html.replace("<!-- PUBLIC_METADATA -->",metadata(title,description,cities.canonical_origin(),path)).replace("<!-- PUBLIC_MAP_CONFIG -->",map_config())
+
+app.include_router(cities.router)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(stations.router)
 app.include_router(track.router)
 app.include_router(admin.router)
 app.include_router(recap.router)
+app.include_router(trips.router)
+app.include_router(account.router)
+app.include_router(reports.router)
+app.include_router(push.router)
+app.include_router(sharing.router)
 
 favicon_path = 'favicon.ico'
+
+@app.get("/price-notification-worker.js", include_in_schema=False)
+def price_notification_worker():
+    return FileResponse("static/js/price-notification-worker.js", media_type="application/javascript",
+                        headers={"Cache-Control": "no-cache"})
 
 @app.get('/favicon.ico', include_in_schema=False)
 async def favicon():
     return FileResponse(favicon_path)
 
 @app.get("/", response_class=HTMLResponse)
-def root():
-    with open("templates/index.html", encoding="utf-8") as f:
-        return f.read()
+def root(request:Request,response:Response,db:Session=Depends(get_db)):
+    import json
+    import billing
+    from monetization import DEVICE_COOKIE, campaign
+    who=billing.identity(db,request.cookies.get(DEVICE_COOKIE))
+    value=dict(ad_free=bool(who and who['ad_free']),campaign=None if who and who['ad_free'] else campaign())
+    bootstrap='<script id="monetizationBootstrap" type="application/json">'+json.dumps(value).replace('<','\\u003c')+'</script>'
+    account.private(response)
+    return render_public_template("index.html","/").replace("<!-- MONETIZATION_BOOTSTRAP -->",bootstrap)
 
 @app.get("/overview", response_class=HTMLResponse)
 def overview():
-    with open("templates/overview.html", encoding="utf-8") as f:
-        return f.read()
+    return render_public_template("overview.html","/overview")
 
 @app.get("/about", response_class=HTMLResponse)
 def about():
-    with open("templates/about.html", encoding="utf-8") as f:
-        return f.read()
+    return render_public_template("about.html","/about")
 
 @app.get("/admin", response_class=HTMLResponse)
 async def admin_page(
@@ -57,18 +95,10 @@ async def admin_page(
     with open("templates/admin.html", encoding="utf-8") as f:
         return f.read()
 
-scheduler = BackgroundScheduler()
-scheduler.add_job(fetch_and_store, 'cron', hour='0, 4, 8, 12, 16, 20', minute=15)
-scheduler.start()
-
-if not os.path.exists("static/recap"):
-    task = log_info_start("Initial data fetch", "The folder recap does not exist. Fetching new data.")
-    try:
-        fetch_and_store()
-        task.update("Success", "Folder created and fetched new data from the API.")
-    except Exception as e:
-        task.update("Failed", "Check error log for details.")
-        log_error(e, context="While processing data.")
+@app.get("/health")
+def health():
+    from health import database_health
+    return database_health(engine)
 
 
 if __name__ == "__main__":

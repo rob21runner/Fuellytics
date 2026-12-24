@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Signalements de stations – Fuellytics</title>
+    <link rel="stylesheet" href="/static/css/account.css?v=2">
+    <link rel="stylesheet" href="/static/css/station-reports.css?v=1">
+<link rel="stylesheet" href="/static/css/finalization.css?v=1">
+</head>
+<body class="reports-admin">
+    <main class="account-shell">
+        <a class="back-map" href="/admin">Retour à l’administration</a>
+        <section class="account-card">
+            <h1>Signalements de stations</h1>
+            <p class="account-note">Vérifiez la source avant de traiter le signalement. Les décisions concernent la file de modération.</p>
+            <div class="review-toolbar">
+                <label for="reviewState">Afficher</label>
+                <select id="reviewState">
+                    <option value="pending">En attente</option>
+                    <option value="verified">Vérifiés</option>
+                    <option value="dismissed">Classés sans suite</option>
+                </select>
+                <button id="reviewReload" type="button">Actualiser</button>
+            </div>
+            <p id="reviewStatus" role="status"></p>
+            <div id="reviewList"></div>
+            <div class="review-pagination">
+                <button id="reviewPrev" type="button" hidden>Page précédente</button>
+                <button id="reviewNext" type="button" hidden>Page suivante</button>
+            </div>
+        </section>
+    </main>
+    <script src="/static/js/review-station-reports.js?v=1"></script>
+</body>
+</html>

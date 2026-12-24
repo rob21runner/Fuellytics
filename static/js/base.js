@@ -1,28 +1,26 @@
 const API_BASE_URL = `${window.location.protocol}//${window.location.host}`;
-
-if (!localStorage.getItem('userId')) {
-    if (!crypto.randomUUID) {
-        crypto.randomUUID = function() {
-            return ([1e7]+-1e3+-4e3+-8e3+-1e11)
-                .replace(/[018]/g, c =>
-                    (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)
-                );
-        };
-    }
-    localStorage.setItem('userId', crypto.randomUUID());
-    fetch(`${API_BASE_URL}/track`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            userId: localStorage.getItem('userId'),
-            type: "new_user",
-            page: window.location.pathname,
-            timestamp: new Date().toISOString()
-        })
-    });
+function analyticsAllowed() { return window.FuelPrivacy?.analytics() === true; }
+function getAnalyticsUserId() {
+    if (!analyticsAllowed()) return null;
+    try {
+        let id=localStorage.getItem('userId');
+        if(!id){
+            id=crypto.randomUUID();localStorage.setItem('userId',id);
+            fetch(`${API_BASE_URL}/track/`,{method:'POST',keepalive:true,referrerPolicy:'no-referrer',
+                headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:id,type:'new_user',page:analyticsPage()})}).catch(()=>{});
+        }
+        return id;
+    } catch { return null; }
 }
-const userId = localStorage.getItem('userId');
-
+function sendAnalytics(type,page,data={}) {
+    const userId=getAnalyticsUserId();if(!userId)return;
+    fetch(`${API_BASE_URL}/track/`,{method:'POST',keepalive:true,referrerPolicy:'no-referrer',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({userId,type,page,data})}).catch(()=>{});
+}
+function analyticsPage() {
+    return location.pathname.startsWith('/prix-carburant') ? 'city' : location.pathname;
+}
+window.addEventListener('fuel:privacy',event=>{if(event.detail.analytics)trackPageView(analyticsPage());});
 let textColor = '#333'
 
 function updateThemeColor() {
@@ -38,42 +36,7 @@ updateThemeColor();
 
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateThemeColor);
 
-function trackPageView(page) {
-    fetch(`${API_BASE_URL}/track`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            userId,
-            type: "pageview",
-            page,
-            timestamp: new Date().toISOString()
-        })
-    });
-}
 
-function trackEvent(type, data = {}) {
-    fetch(`${API_BASE_URL}/track`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            userId,
-            type,
-            data,
-            page: window.location.pathname,
-            timestamp: new Date().toISOString()
-        })
-    });
-}
-
-function trackLeave(page, durationMs) {
-    fetch(`${API_BASE_URL}/track`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            userId,
-            page,
-            type: "leave",
-            durationMs
-        })
-    });
-}
+function trackPageView(page) {sendAnalytics('pageview',page);}
+function trackEvent(type,data={}) {sendAnalytics(type,analyticsPage(),data);}
+function trackLeave(page,durationMs) {sendAnalytics('leave',page,{durationMs});}

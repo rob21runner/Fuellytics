@@ -1,0 +1,25 @@
+#stationReport [hidden] {display:none;}
+.report-form,.report-field {display:grid;gap:6px;min-width:0;}
+.report-form label {font-size:12px;font-weight:600;margin-top:3px;}
+.map-page .report-form input,.map-page .report-form select,.map-page .report-form textarea {
+    box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 10px;
+    background:var(--map-surface,#fff);color:var(--map-ink);border:1px solid var(--map-border);
+    border-radius:8px;font:inherit;font-size:16px;
+}
+.report-form textarea {resize:vertical;}
+.map-page #reportSend {
+    min-height:44px;border:0;border-radius:8px;background:#176f80;color:white;font-size:14px;font-weight:600;
+}
+#reportSend:disabled {opacity:.55;}
+.map-page .station-report-action {min-height:36px;font-weight:600;}
+.reports-admin .account-shell {max-width:860px;}
+.review-toolbar,.review-actions,.review-pagination {display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.review-toolbar select {
+    min-height:44px;padding:8px 12px;border:1px solid var(--account-border);border-radius:8px;
+    background:var(--account-surface);color:var(--account-ink);font:inherit;
+}
+.review-entry {padding:14px 0;border-top:1px solid var(--account-border);overflow-wrap:anywhere;}
+.review-entry h3 {margin:0 0 4px;font-size:16px;}
+.review-entry p {margin:4px 0 10px;}
+.review-details {white-space:pre-wrap;}
+.review-actions .review-verify {background:#176f80;color:white;border:0;}

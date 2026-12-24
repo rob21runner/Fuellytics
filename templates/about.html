@@ -3,23 +3,14 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>À propos – Fuellytics</title>
-    <meta name="description" content="Qu'est-ce que Fuellytics ? Trouvez la station-service la moins chère rapidement avec Fuellytics.">
+    <title>À propos de Fuellytics | Sources et confidentialité</title>
+    <meta name="description" content="Sources officielles, actualisation des carburants et confidentialité.">
     <link rel="stylesheet" href="/static/css/style.css">
-    <link rel="manifest" href="/static/manifest.json">
+    <link rel="manifest" href="/static/manifest.json?v=2">
     <link rel="apple-touch-icon" href="/static/img/icons/apple-icon-180x180.png">
     <meta name="theme-color" content="#f4f5f6" id="theme-color-meta">
-    <meta property="og:type" content="website" />
-	<meta property="og:title" content="Trouvez votre station-service au meilleur prix | Fuellytics" />
-	<meta property="og:description" content="Fuellytics vous aide à trouver les stations d'essence les moins chères autour de vous en temps réel." />
-	<meta property="og:url" content="fuellytics.robcorp.net/" />
-	<meta property="og:image" content="https://fuellytics.robcorp.net/static/img/icons/share-banner.png" />
-	<meta property="og:site_name" content="Fuellytics" />
-	<meta name="twitter:card" content="summary" />
-	<meta name="twitter:title" content="Trouvez votre station-service au meilleur prix | Fuellytics" />
-	<meta name="twitter:description" content="Fuellytics vous aide à trouver les stations d'essence les moins chères autour de vous en temps réel." />
-	<meta name="twitter:image" content="https://fuellytics.robcorp.net/static/img/icons/small-share-banner.png" />
-    <script  src="/static/js/base.js"></script>
+    <script src="/static/js/monetization.js?v=3"></script>
+    <script src="/static/js/base.js?v=0.3"></script>
     <script>
         trackPageView("about");
 
@@ -87,6 +78,10 @@
             }
         }
     </style>
+<link rel="stylesheet" href="/static/css/monetization.css?v=2">
+<!-- PUBLIC_METADATA -->
+<!-- PUBLIC_MAP_CONFIG -->
+<link rel="stylesheet" href="/static/css/finalization.css?v=1">
 </head>
 <body>
 <header>
@@ -120,26 +115,81 @@
 
         <h2>🧠 Comment les données sont-elles traitées ?</h2>
         <p>
-            Le backend du site télécharge ce flux toutes les 4 heures au premier quart d'heure (à 00h, 04h, 08h, 12h, 16h et 20h), extrait les prix pertinents et les stocke
-            localement pour suivre l’évolution des prix sur 7 jours.
+            Un traitement indépendant du site importe les prix et les disponibilités. La carte continue à afficher les dernières données validées pendant leur mise à jour.
+            La date du prix et les éventuelles ruptures sont indiquées dans chaque fiche station.
         </p>
         <p>
-            Les stations sont filtrées selon le carburant sélectionné, et les marqueurs colorés sont générés en fonction du prix minimum et maximum visible sur la carte.
+            Les couleurs des stations comparent le prix du carburant choisi à la médiane départementale. En dézoomant, la carte affiche les moyennes régionales puis départementales.
         </p>
         <p>
-            Nous collectons les informations sont collectées anonymement<small>*</small> afin d'améliorer le site et le rendre plus intuitif, nous stockons un id utilisateur et le dernier carburant selectionné pour fluidifier votre navigation et mieux suivre les actions pour amélioration.
+            Les enseignes et certaines positions sont enrichies à partir d’<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.
+            Les coordonnées officielles sont conservées ; les prix et les disponibilités proviennent du flux gouvernemental.
         </p>
+        <p>
+            La mesure d’audience est facultative et désactivée par défaut. Les préférences de carburant et de véhicule sont conservées localement pour retrouver vos réglages.
+            Les favoris sont enregistrés sur cet appareil, sans compte ; effacer les données du navigateur supprime cette liste.
+            Les seuils de prix sont vérifiés dans les favoris. Si vous activez les notifications, Fuellytics enregistre
+            vos seuils et l’abonnement de votre navigateur pour vous avertir hors de l’application.
+            Vous pouvez désactiver les notifications dans les favoris.
+        </p>
+        <p>Un signalement de station transmet le motif, la correction saisie et la station concernée à l’équipe de modération. Le formulaire ne demande ni compte ni position GPS.</p>
 
         <h2>🎯 Pourquoi ce site ?</h2>
         <p>
             Parce qu’il n’existait pas d’interface vraiment fluide et agréable à utiliser pour explorer les prix du carburant. Le but est d’offrir
-            un outil <strong>rapide, esthétique et utile</strong>, sans publicité ni tracking.
+            un outil <strong>rapide, lisible et utile</strong> pour comparer les stations et repérer les informations anciennes.
         </p>
         <p>
             Ce projet est <a href="https://github.com/rob21runner/Fuellytics#">open-source</a> et pourra évoluer avec <a href="https://discord.gg/zn3QynHBjR">vos retours</a> 🚀
         </p>
 
         <p><small>* sauf en cas de tentative de connection à la page administration.</small></p>
+
+        <h2 id="installation">Installer Fuellytics</h2>
+        <p>Sur la carte, sélectionnez « Installer ». Sur iPhone et iPad, ouvrez le site dans Safari, touchez
+            « Partager », puis « Sur l’écran d’accueil ». Activez « Ouvrir comme app web » si cette option est proposée.</p>
+
+        <h2 id="privacy">Confidentialité et sans publicité</h2>
+        <p>Les éventuelles bannières contextuelles sont servies par Fuellytics, sans script publicitaire tiers ni suivi personnalisé.
+            Elles se trouvent au bas du chargement et des fiches stations, sans délai imposé à la carte.</p>
+        <p>Si vous autorisez la mesure d’audience, Fuellytics utilise un identifiant aléatoire et des événements limités
+            comme le carburant choisi, la commune sélectionnée après une recherche, l’ouverture d’une fiche,
+            le lancement du GPS, les comparaisons et les affichages publicitaires. La mesure utilise la commune
+            du résultat et exclut le texte de la recherche et la position précise.
+            Votre choix est conservé six mois. <button type="button" data-privacy-settings>Modifier mon choix</button>.</p>
+        <p>L’achat Sans Pub est un paiement unique de 2 €. Stripe traite le paiement ; Fuellytics ne reçoit pas vos coordonnées bancaires.
+            L’adresse e-mail du paiement permet de restaurer l’accès avec un lien personnel de quinze minutes à usage unique.
+            Trois appareils peuvent être actifs sur les 365 derniers jours. Leur accès repose sur un cookie nécessaire, HttpOnly,
+            dont seul le condensat est conservé en base. Les liens de restauration sont également stockés sous forme de condensats.</p>
+        <p>La page <a href="/account">Sans Pub et mes appareils</a> permet de restaurer un achat et de révoquer un appareil.
+            Les données des paiements de test sont séparées des droits réels.</p>
+
+        <h2 id="routing">Comparaison des trajets</h2>
+        <p>
+            Le comparateur utilise votre consommation et la quantité à acheter pour comparer jusqu’à cinq stations.
+            Le total comprend le carburant acheté et celui consommé sur le trajet aller-retour, hors péages.
+            La station la plus proche par la route sert de référence aux économies et au coût du détour.
+            Les calculs basés sur un ancien tarif sont signalés comme des estimations.
+        </p>
+        <p>
+            Au clic sur « Comparer », votre point de départ et les stations choisies sont transmis directement
+            depuis votre appareil au service
+            <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener noreferrer">OSRM/FOSSGIS</a>.
+            OSRM/FOSSGIS enregistre les requêtes dans ses journaux ; sa page décrit sa politique de confidentialité.
+            Fuellytics conserve les trajets cinq minutes en mémoire sur votre appareil, sans les enregistrer en base
+            ni envoyer votre position précise aux statistiques. Les réglages du véhicule sont conservés localement.
+        </p>
+        <p>
+            La recherche « Stations sur mon trajet » envoie les communes saisies à
+            <a href="https://geo.api.gouv.fr/decoupage-administratif/communes">l’API Géo</a>
+            et les points d’itinéraire à OSRM depuis votre navigateur. Fuellytics reçoit des zones d’environ un quart
+            de degré pour chercher les stations. Le tracé reste en mémoire jusqu’à la fermeture ou l’actualisation de la page.
+        </p>
+        <p>
+            Itinéraires OSRM : données <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>.
+            <a href="https://www.openstreetmap.org/fixthemap">Corriger la carte</a>.
+            Si le calcul routier échoue, la comparaison est explicitement présentée comme une estimation à vol d’oiseau.
+        </p>
 
         <p style="margin-top: 30px;">
             <a href="/">← Retour à la carte</a>

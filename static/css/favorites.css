@@ -1,0 +1,25 @@
+.map-page .favorites-launch {background:transparent;color:var(--map-ink);border:0;font:inherit;font-size:11px;padding:5px 7px;min-height:32px;cursor:pointer;white-space:nowrap;}
+.map-page .favorite-toggle {margin-left:auto;flex-shrink:0;align-self:center;width:44px;height:44px;border:1px solid var(--map-border);border-radius:10px;background:transparent;color:var(--map-accent);font-size:27px;line-height:1;cursor:pointer;}
+.favorite-toggle[aria-pressed=true] {color:#b17600;background:#b1760010;}
+.favorites-dialog {box-sizing:border-box;width:min(460px,calc(100vw - 24px));max-height:80dvh;padding:18px;border:1px solid var(--map-border);border-radius:16px;background:var(--map-surface,#fff);color:var(--map-ink,#153239);box-shadow:0 12px 60px #1235;}
+.favorites-dialog::backdrop {background:#1237;}
+.favorites-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.favorites-heading h2 {margin:0;font-size:20px;}
+.map-page .favorites-close,.map-page .favorite-remove {flex-shrink:0;border:0;background:transparent;color:inherit;width:44px;height:44px;padding:0;font-size:25px;cursor:pointer;}
+.favorites-note {font-size:12px;line-height:1.5;color:var(--map-muted,#53676c);margin:8px 0;}
+.favorites-note:empty {display:none;}
+.favorite-row {display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;border-top:1px solid var(--map-border,#dce5e7);padding-bottom:10px;}
+.map-page .favorite-open {flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;padding:14px 0;border:0;background:transparent;color:inherit;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer;}
+.favorite-open strong {font-size:14px;}.favorite-open span {font-size:12px;line-height:1.45;}.favorite-open small {font-size:11px;color:var(--map-muted,#53676c);}.favorite-status {font-weight:600;}.favorite-open:disabled {opacity:.65;cursor:default;}
+.map-page .favorites-retry {min-height:44px;border:1px solid var(--map-border);border-radius:8px;color:var(--map-accent);background:transparent;padding:8px 14px;}
+.favorites-dialog button:focus-visible,.favorites-launch:focus-visible,.favorite-toggle:focus-visible {outline:3px solid var(--map-accent,#176f80);outline-offset:2px;}
+.price-alert-editor,.price-alert-hit {grid-column:1/-1;}
+.price-alert-editor summary {font-size:12px;color:var(--map-accent,#176f80);min-height:32px;align-content:center;cursor:pointer;}
+.price-alert-form {display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:6px;}
+.price-alert-form label {width:100%;font-size:11px;}
+.map-page .price-alert-form input {box-sizing:border-box;min-width:0;width:90px;min-height:44px;padding:8px;border:1px solid var(--map-border,#dce5e7);border-radius:8px;background:var(--map-surface,#fff);color:var(--map-ink,#153239);font-size:14px;}
+.map-page .price-alert-form button {min-height:44px;padding:8px 10px;border:1px solid var(--map-border,#dce5e7);border-radius:8px;background:transparent;color:var(--map-accent,#176f80);font-size:12px;}
+.price-alert-state {width:100%;font-size:11px;line-height:1.5;margin:0;color:var(--map-muted,#53676c);}
+.price-alert-hit {font-size:12px;font-weight:600;line-height:1.5;margin:0 0 7px;padding:7px 10px;border-radius:8px;background:#087f4f12;color:#087f4f;}
+.price-alert-hit[hidden],.price-alert-form button[hidden] {display:none;}
+.favorite-notifications button[hidden] {display:none;}

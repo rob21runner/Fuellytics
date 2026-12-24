@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Fuellytics Sans Pub</title>
+<link rel="stylesheet" href="/static/css/account.css?v=2"><link rel="stylesheet" href="/static/css/finalization.css?v=1">
+<meta name="robots" content="noindex,nofollow">
+</head>
+<body class="account-page"><main class="account-shell">
+<a href="/" class="account-brand"><img src="/static/img/fuellytics_name.svg" alt="Fuellytics" width="180" height="50"></a>
+<a href="/" class="back-map">← Retour à la carte</a>
+<section class="account-card"><h1>Fuellytics Sans Pub</h1>
+<p class="account-price">2 € <small>une seule fois</small></p>
+<p>La carte et les fiches stations sans publicité, sur trois appareils. Restaurez votre achat par e-mail, sans mot de passe.</p>
+<p id="paymentMode" class="account-note" hidden>Mode test : aucun achat réel.</p>
+<button id="buyAdFree" type="button" disabled>Retirer les pubs — 2 €</button>
+<p id="purchaseStatus" role="status">Vérification de votre accès…</p></section>
+<section id="magicActivation" class="account-card" hidden><h2>Activer cet appareil</h2>
+<p>Ce lien est personnel, valable quinze minutes et utilisable une fois.</p><button id="activateMagic" type="button">Activer le sans publicité</button>
+<div id="replaceDevices"></div></section>
+<section class="account-card"><h2>Restaurer un achat</h2>
+<p>Utilisez l’adresse e-mail renseignée lors du paiement.</p>
+<form id="recoveryForm"><label for="recoveryEmail">Adresse e-mail</label>
+<input id="recoveryEmail" name="email" type="email" autocomplete="email" maxlength="320" required>
+<button id="sendRecovery" type="submit" disabled>Recevoir un lien</button></form>
+<p id="recoveryStatus" role="status"></p></section>
+<section id="devicesSection" class="account-card" hidden><h2>Mes appareils</h2><p id="accountEmail"></p>
+<p id="verifyEmailNote" hidden>Confirmez votre adresse avec un lien de restauration pour gérer vos autres appareils.</p>
+<div id="devicesList"></div></section>
+<footer><button class="text-button" type="button" data-privacy-settings>Confidentialité</button> · <a href="/about#privacy">Données personnelles</a></footer>
+</main><script src="/static/js/monetization.js?v=3"></script><script src="/static/js/base.js?v=0.3"></script><script src="/static/js/account.js?v=3"></script></body></html>
