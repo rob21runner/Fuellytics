@@ -75,3 +75,16 @@ test('city map links validate fuel, coordinates and station ID', () => {
         assert.deepEqual(sharedPriceView(fragment),{fuel:null,center:null,station:null});
     }
 });
+
+test('unknown brand marker is price-only with compact anchor; known labels remain',()=>{
+  for (const brand of [null,undefined,'','Station-service','STATION SERVICE','  Enseigne inconnue ']) {
+    const station={brand,available:true,price:1.910};
+    assert.ok(!u.markerHTML(station).includes('pin-brand'));
+    assert.match(u.markerHTML(station),/1,910/);
+    assert.deepEqual(u.markerGeometry(station),{size:[88,46],anchor:[44,46],compact:true});
+  }
+  const station={brand:'TotalEnergies',available:true,price:1.910};
+  assert.match(u.markerHTML(station),/pin-brand/);
+  assert.match(u.markerHTML(station),/totalenergies.svg/);
+  assert.deepEqual(u.markerGeometry(station),{size:[108,70],anchor:[54,70],compact:false});
+});

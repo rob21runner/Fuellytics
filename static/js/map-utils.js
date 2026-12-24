@@ -30,12 +30,19 @@
         if (!station.available) return station.rupture_type ? 'rupture' : 'unknown';
         return ['cheap','expensive'].includes(station.comparison_class) ? station.comparison_class : 'normal';
     }
+    function markerBrand(station) {
+        const name = typeof station.brand === 'string' ? station.brand.trim() : '';
+        return ['','stationservice','station','inconnu','inconnue','enseigneinconnue','nonrenseigne','nonrenseignee'].includes(normalize(name)) ? '' : name;
+    }
+    function markerGeometry(station) {
+        return markerBrand(station) ? {size:[108,70],anchor:[54,70],compact:false} : {size:[88,46],anchor:[44,46],compact:true};
+    }
     function markerHTML(station) {
         const state = markerState(station);
-        const title = station.brand || 'Station-service';
+        const title = markerBrand(station);
         const logo=brandLogo(title);
         return `<div class="station-pin ${state}${station.freshness==='stale' ? ' is-stale' : ''}"><span class="pin-price">${station.available ? price(station.price) + '<small> €</small>' : state === 'rupture' ? 'Rupture' : '—'}</span>` +
-            `<span class="pin-brand">${logo ? `<img src="${logo}" alt="" width="18" height="18" />` : ''}<span class="brand-label">${escape(title)}</span></span><span class="pin-status" aria-hidden="true">${state === 'rupture' ? '!' : state === 'unknown' ? '?' : station.freshness==='stale' ? '◷' : ''}</span></div><span class="station-location-stem" aria-hidden="true"></span><span class="station-location-point ${state}" aria-hidden="true"></span>`;
+            (title ? `<span class="pin-brand">${logo ? `<img src="${logo}" alt="" width="18" height="18" />` : ''}<span class="brand-label">${escape(title)}</span></span>` : '') + `<span class="pin-status" aria-hidden="true">${state === 'rupture' ? '!' : state === 'unknown' ? '?' : station.freshness==='stale' ? '◷' : ''}</span></div><span class="station-location-stem" aria-hidden="true"></span><span class="station-location-point ${state}" aria-hidden="true"></span>`;
     }
     function brandLogo(name) {
         const value=normalize(name);
@@ -113,5 +120,5 @@
         const station = center && Number.isSafeInteger(id) && id > 0 ? id : null;
         return {fuel, center, station};
     }
-    return { names, escape, price, level, normalize, date, status, markerState, markerHTML, signature, sparkline, inside, offeredFuels, clusters, serviceIcon, brandLogo, sharedPriceView };
+    return { names, escape, price, level, normalize, date, status, markerState, markerBrand, markerGeometry, markerHTML, signature, sparkline, inside, offeredFuels, clusters, serviceIcon, brandLogo, sharedPriceView };
 });

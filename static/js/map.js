@@ -94,7 +94,8 @@ function clearZones() {
 function clearClusters() { clusterMarkers.forEach(marker=>map.removeLayer(marker)); clusterMarkers.clear(); }
 function hideMarkers() { clearClusters(); stationsCache.forEach(marker => { if (map.hasLayer(marker)) map.removeLayer(marker); }); }
 function icon(station) {
-    return L.divIcon({className:'price-marker',html:U.markerHTML(station),iconSize:[108,70],iconAnchor:[54,70]});
+    const geometry=U.markerGeometry(station);
+    return L.divIcon({className:geometry.compact?'price-marker price-only':'price-marker',html:U.markerHTML(station),iconSize:geometry.size,iconAnchor:geometry.anchor});
 }
 function updateSelection() {
     stationsCache.forEach((marker,id) => {
@@ -205,7 +206,7 @@ function mergeStations(rows,bounds,filterKey) {
         marker.stationData = station;
         marker.filterKey = filterKey;
         marker.visualSignature = signature;
-        marker.options.title = `${station.brand || 'Station-service'} · ${station.available ? U.price(station.price)+' €/L' : station.rupture_type ? 'Rupture' : 'Prix non communiqué'}${station.price !== null && station.price_stale ? ' · Dernier prix connu' : station.data_stale ? ' · Dernier relevé : '+U.date(station.source_seen_at) : ''}`;
+        marker.options.title = `${U.markerBrand(station) || 'Station-service'} · ${station.available ? U.price(station.price)+' €/L' : station.rupture_type ? 'Rupture' : 'Prix non communiqué'}${station.price !== null && station.price_stale ? ' · Dernier prix connu' : station.data_stale ? ' · Dernier relevé : '+U.date(station.source_seen_at) : ''}`;
     }
     // Keep a bounded local cache, retaining visible/selected markers.
     for (const [id,marker] of stationsCache) {
@@ -399,7 +400,7 @@ function renderDetail(detail) {
     const identity=element('div','station-identity'),brandTile=element('div','station-brand-tile'),copy=element('div','station-identity-copy');
     if (brandLogo) {const image=element('img','station-brand-logo');image.src=brandLogo;image.alt='';image.width=60;image.height=38;brandTile.append(image);}
     else {const symbol=element('i','fa-solid fa-gas-pump');symbol.setAttribute('aria-hidden','true');brandTile.append(symbol);}
-    copy.append(element('div','eyebrow',[detail.city,detail.postal_code].filter(Boolean).join(' · ')),element('h2','',detail.brand || 'Station-service'));
+    copy.append(element('div','eyebrow',[detail.city,detail.postal_code].filter(Boolean).join(' · ')),element('h2','',U.markerBrand(detail) || 'Station-service'));
     identity.append(brandTile,copy);
     if (window.FuelFavorites) identity.append(window.FuelFavorites.button(detail));
     heading.append(identity,

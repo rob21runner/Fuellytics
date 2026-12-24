@@ -164,7 +164,7 @@ const records = [
       assert.deepEqual(openedControls,fixedControls,'Map controls never move when a station opens');
       assert.equal(await page.locator('#comparisonNote').count(),0);
       const search=await page.locator('#searchForm').boundingBox(),searchButton=await page.locator('#searchButton').boundingBox(),arrow=await page.locator('#searchButton svg').boundingBox();
-      assert.ok(search.width<=240.1,'Compact search width');
+      if(viewport.width<=560){ const controls=await page.locator('#controls').boundingBox();assert.ok(Math.abs(search.width-controls.width)<=1,'Mobile search fills the controls grid');assert.ok(await page.locator('#searchInput').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16),'No iOS focus zoom'); }else assert.ok(search.width<=240.1,'Compact desktop search width');
       assert.ok(search.height>=44,'Search field has a comfortable height');
       assert.ok(Math.abs(arrow.x+arrow.width/2-searchButton.x-searchButton.width/2)<1,'Arrow centered horizontally');
       assert.ok(Math.abs(arrow.y+arrow.height/2-searchButton.y-searchButton.height/2)<1,'Arrow centered vertically');
@@ -296,7 +296,7 @@ const records = [
         styled_dropdown:true,dropdown_keyboard:true,no_routine_status_box:true,marker_anchor_error_px:Math.round(anchorError*100)/100,
         weekend_price_not_old:true,one_sync_note:true,no_repeated_availability_warning:true,
         right_drawer_desktop:true,persistent_navigation:true,fuel_cards_switch_selection:true,
-        fixed_map_controls:true,compact_search:true,centered_search_arrow:true,history_collapsed_by_default:true,
+        fixed_map_controls:true,mobile_full_width_search:true,centered_search_arrow:true,history_collapsed_by_default:true,
         taller_search:true,selected_fuel_without_duplicate:true,
         opening_and_service_filters:true,late_responses_discarded:true,no_horizontal_overflow:true,no_precise_analytics:true,page_errors:errors});
       await context.close();
