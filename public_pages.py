@@ -23,6 +23,9 @@ def map_config():
     except ValueError:
         url,credit=DEFAULT_TILE,"© IGN – Plan IGN"
     routing=os.getenv("OSRM_PUBLIC_URL","").strip() or "https://routing.openstreetmap.de/routed-car"
-    if not (routing.startswith("/") and not routing.startswith("//") or urlsplit(routing).scheme=="https"):
+    try:
+        if not (routing.startswith("/") and not routing.startswith("//") or urlsplit(routing).scheme=="https"):
+            routing="https://routing.openstreetmap.de/routed-car"
+    except ValueError:
         routing="https://routing.openstreetmap.de/routed-car"
     return '<script id="mapProviderConfig" type="application/json">'+json.dumps({"url":url,"credit":credit,"osrm":routing}).replace("<","\\u003c")+'</script>'

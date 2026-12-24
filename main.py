@@ -40,7 +40,7 @@ async def private_account_responses(request,call_next):
     return response
 
 def render_public_template(name,path):
-    with open(f"templates/{name}.html",encoding="utf-8") as f:
+    with open(f"templates/{name}",encoding="utf-8") as f:
         html=f.read()
     title=unescape(re.search(r"<title>(.*?)</title>",html).group(1))
     description=unescape(re.search(r'<meta name="description" content="([^"]*)"',html).group(1))
