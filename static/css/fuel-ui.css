@@ -1,0 +1,59 @@
+/* Fuellytics visual vocabulary. Keep the original Inter, neutral canvas and
+   green navigation accent; the existing RobFont-derived SVG is the wordmark. */
+.fuel-ui {
+ --fuel-bg:#f4f5f6;--fuel-surface:#fff;--fuel-field:#eef1f2;--fuel-ink:#193e48;--fuel-muted:#61767a;
+ --fuel-border:#dce3e4;--fuel-accent:#176f80;--fuel-green:#4caf50;--fuel-selected:#e5f3e7;--fuel-selected-ink:#22683f;
+ --fuel-radius:12px;--fuel-control-radius:9px;--fuel-shadow:0 3px 14px #183d4812;
+ --map-ink:var(--fuel-ink);--map-muted:var(--fuel-muted);--map-surface:var(--fuel-surface);--map-border:var(--fuel-border);--map-accent:var(--fuel-accent);
+ --page-bg:var(--fuel-bg);--field-bg:var(--fuel-field);--active-bg:var(--fuel-selected);--active-ink:var(--fuel-selected-ink);--grid:var(--fuel-border);
+ --city-ink:var(--fuel-ink);--city-muted:var(--fuel-muted);--city-background:var(--fuel-bg);--city-surface:var(--fuel-surface);--city-accent:var(--fuel-accent);--city-border:var(--fuel-border);
+ --account-ink:var(--fuel-ink);--account-bg:var(--fuel-bg);--account-surface:var(--fuel-surface);--account-border:var(--fuel-border);--account-accent:var(--fuel-accent);
+ --box-bg:var(--fuel-surface);--text-main:var(--fuel-ink);
+ background:var(--fuel-bg);color:var(--fuel-ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light;
+}
+.fuel-ui .fuel-brand{display:flex;align-items:center;text-decoration:none;min-width:0;min-height:44px}
+.fuel-ui .fuel-brand img{display:block;width:110px;max-width:100%;height:38px;object-fit:contain;object-position:left center}
+/* The same dimensions and active-state treatment whether fixed over the map
+   or in the normal flow of an editorial/account page. */
+body.fuel-ui :is(#floatingHeader,.fuel-nav){box-sizing:border-box;width:294px;height:60px;min-height:60px;display:grid;grid-template-columns:1fr 1fr 1.15fr;align-items:center;gap:2px;padding:7px;border:1px solid var(--fuel-border);border-radius:var(--fuel-radius);background:var(--fuel-surface);box-shadow:var(--fuel-shadow);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.fuel-ui :is(#floatingHeader,.fuel-nav) .nav-link{display:grid;place-items:center;min-width:0;min-height:44px;height:44px;padding:0 5px;border:0;border-radius:var(--fuel-control-radius);text-align:center;text-decoration:none;font-size:13px;font-weight:400;line-height:1;letter-spacing:0;color:var(--fuel-muted);white-space:nowrap;transition:background-color .15s,color .15s}
+body.fuel-ui :is(#floatingHeader,.fuel-nav) .nav-link[aria-current=page]{background:var(--fuel-selected);color:var(--fuel-selected-ink);font-weight:600;text-shadow:none}
+body.fuel-ui :is(#floatingHeader,.fuel-nav) .nav-link:hover:not([aria-current]){background:var(--fuel-field);color:var(--fuel-ink)}
+.fuel-ui .public-header{max-width:1180px;margin:0 auto;padding:16px 20px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.fuel-ui .public-header .fuel-brand{justify-self:start;margin:0;align-self:center;order:0}
+.fuel-ui .public-header .fuel-nav{grid-column:2;justify-self:center;order:0;margin:0}
+/* Compact rounded surfaces were part of the original site. Keep the newer
+   layout, but remove gratuitous extra radii, duplicate island shadows and
+   the tint drift between pages. */
+.fuel-ui .surface,.fuel-ui .account-card{border-radius:var(--fuel-radius);box-shadow:var(--fuel-shadow)}
+.fuel-ui .map-selection,.fuel-ui .map-options,.fuel-ui .map-legend{border-radius:var(--fuel-radius)}
+.fuel-ui.map-page #searchForm,.fuel-ui.map-page #fuelPicker{background:var(--fuel-field);border-radius:var(--fuel-control-radius)}
+.fuel-ui.public-page .field select,.fuel-ui.public-page .segmented,.fuel-ui .quiet-link,.fuel-ui .secondary-button{border-radius:var(--fuel-control-radius)}
+.fuel-ui.public-page .primary-stat{background:var(--fuel-selected);border-color:#b9d8bd}
+.fuel-ui.public-page .primary-stat>div:last-child{color:var(--fuel-selected-ink)}
+.fuel-ui.public-page #filters .segmented button[aria-pressed=true]{color:var(--fuel-selected-ink)}
+.fuel-ui.about-page .about-sections{gap:0;background:var(--fuel-surface);border:1px solid var(--fuel-border);border-radius:var(--fuel-radius);box-shadow:var(--fuel-shadow);overflow:visible}
+.fuel-ui.about-page .about-card{background:none;border:0;border-bottom:1px solid var(--fuel-border);border-radius:0;box-shadow:none;padding-block:20px}
+.fuel-ui.about-page .about-card:last-child{border-bottom:0}
+.fuel-ui.account-page .account-shell{margin-top:0}
+.fuel-ui.city-page .city-fuels a[aria-current]{background:var(--fuel-selected);color:var(--fuel-selected-ink);border-color:var(--fuel-border)}
+.fuel-ui.city-page .city-links li,.fuel-ui.city-page .city-station,.fuel-ui.city-page .city-summary>div,.fuel-ui.city-page .city-trend{border-radius:var(--fuel-radius)}
+@media(max-width:640px){
+ .fuel-ui .public-header{max-width:none;margin:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));padding:7px;display:grid;grid-template-columns:minmax(76px,.72fr) minmax(0,1fr) 80px;grid-template-areas:'brand nav nav';gap:6px;align-items:center;border:1px solid var(--fuel-border);border-radius:14px;background:var(--fuel-surface);box-shadow:var(--fuel-shadow);width:auto}
+ body.fuel-ui :is(#floatingHeader,.fuel-nav){grid-area:nav;position:static;inset:auto;transform:none;width:100%;height:46px;min-height:46px;padding:0 2px;gap:0;background:var(--fuel-field);border-radius:10px;box-shadow:none;margin:0}
+ body.fuel-ui :is(#floatingHeader,.fuel-nav) .nav-link{height:44px;min-height:44px;font-size:12px;padding:0 3px;border-radius:8px}
+ .fuel-ui .fuel-brand,.fuel-ui .public-header .fuel-brand{grid-area:brand;min-height:44px;align-self:stretch}
+ .fuel-ui .fuel-brand img{width:108px;max-width:100%;height:35px}
+ .fuel-ui .public-header .fuel-nav{grid-column:2/4}
+ .fuel-ui .public-main{padding:14px max(12px,env(safe-area-inset-left)) max(28px,env(safe-area-inset-bottom))}
+ .fuel-ui.account-page .account-shell{padding-top:8px;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+ .fuel-ui.about-page .about-card{padding:16px}
+}
+@media(max-width:350px){.fuel-ui .public-header{grid-template-columns:minmax(76px,.62fr) minmax(0,1fr) 76px;gap:5px;padding:6px}body.fuel-ui :is(#floatingHeader,.fuel-nav) .nav-link{font-size:11px;padding-inline:2px}.fuel-ui .fuel-brand img{width:88px}.fuel-ui.about-page .about-card{padding:13px}}
+@media(prefers-color-scheme:dark){
+ .fuel-ui {--fuel-bg:#192b30;--fuel-surface:#20363e;--fuel-field:#29434b;--fuel-ink:#e8f0ef;--fuel-muted:#a2b8bb;--fuel-border:#3c555c;--fuel-accent:#8ad1dd;--fuel-green:#76c982;--fuel-selected:#31513d;--fuel-selected-ink:#c2edca;--fuel-shadow:none;color-scheme:dark}
+ .fuel-ui.public-page .primary-stat{border-color:#52765b}
+}
+@media(prefers-reduced-motion:reduce){body.fuel-ui :is(#floatingHeader,.fuel-nav) .nav-link{transition:none}}
+@media(min-width:1251px){.fuel-ui.map-page .map-selection{max-width:calc(50vw - 178px)}}
+@media(min-width:641px) and (max-width:1250px){.fuel-ui .public-header{padding-top:10px}}

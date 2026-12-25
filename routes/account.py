@@ -1,3 +1,4 @@
+from public_pages import apply_public_chrome
 import hashlib
 import hmac
 import os
@@ -71,7 +72,7 @@ def status(request,db):
 @router.get('/account',response_class=HTMLResponse)
 def account_page(response:Response):
     private(response)
-    with open('templates/account.html',encoding='utf-8') as f:return f.read()
+    with open('templates/account.html',encoding='utf-8') as f:return apply_public_chrome(f.read(),'/account')
 
 
 @router.get('/monetization/status')

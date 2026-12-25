@@ -6,7 +6,7 @@ from starlette.middleware.gzip import GZipMiddleware
 import os
 import re
 from html import unescape
-from public_pages import metadata, indexing_enabled, map_config
+from public_pages import metadata, indexing_enabled, map_config, apply_public_chrome
 
 from dotenv import load_dotenv
 load_dotenv(dotenv_path="./.env")
@@ -44,7 +44,7 @@ def render_public_template(name,path):
         html=f.read()
     title=unescape(re.search(r"<title>(.*?)</title>",html).group(1))
     description=unescape(re.search(r'<meta name="description" content="([^"]*)"',html).group(1))
-    return html.replace("<!-- PUBLIC_METADATA -->",metadata(title,description,cities.canonical_origin(),path)).replace("<!-- PUBLIC_MAP_CONFIG -->",map_config())
+    return apply_public_chrome(html,path).replace("<!-- PUBLIC_METADATA -->",metadata(title,description,cities.canonical_origin(),path)).replace("<!-- PUBLIC_MAP_CONFIG -->",map_config())
 
 app.include_router(cities.router)
 app.mount("/static", StaticFiles(directory="static"), name="static")

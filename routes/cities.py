@@ -26,7 +26,7 @@ from fuel_data import DISPLAY_NAMES, FUELS, fuel_status, price_alert_eligible
 from map_links import map_url, usable_location
 from models import Station, StationFuelCurrent
 from monetization import public_url
-from public_pages import metadata, indexing_enabled
+from public_pages import metadata, public_header, indexing_enabled
 from station_opening import opening_status
 
 router = APIRouter(tags=["city prices"])
@@ -122,7 +122,7 @@ def canonical_origin():
 
 def render(title, description, body, canonical=None, indexable=True, status=200, city=""):
     return HTMLResponse(PAGE.substitute(
-        title=escape(title), description=escape(description), body=body, city=escape(city),
+        title=escape(title), description=escape(description), body=body, city=escape(city), header=public_header("/prix-carburant"),
         canonical=metadata(title,description,canonical_origin(),canonical) if canonical else "",
         robots="" if indexable else '<meta name="robots" content="noindex,follow">'
     ), status_code=status, headers={"Cache-Control": "public, max-age=30" if status == 200 else "no-store"})

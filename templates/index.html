@@ -22,8 +22,9 @@
 <!-- PUBLIC_METADATA -->
 <!-- PUBLIC_MAP_CONFIG -->
 <link rel="stylesheet" href="/static/css/finalization.css?v=1">
+<link rel="stylesheet" href="/static/css/fuel-ui.css?v=1">
 </head>
-<body class="map-page"><h1 class="sr-only">Prix des carburants près de chez vous</h1>
+<body class="map-page fuel-ui"><h1 class="sr-only">Prix des carburants près de chez vous</h1>
 <div id="splashScreen">
 	<div id="splashContent">
 		<svg id="logoSvg" viewBox="0 0 522 554" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -86,15 +87,11 @@
 
 	</div>
 </div>
-<header id="mapHeader">
-	<nav id="floatingHeader" aria-label="Navigation principale">
-		<a href="/" class="nav-link current" aria-current="page">Carte</a>
-		<a href="/overview" class="nav-link">Stats</a>
-		<a href="/about" class="nav-link">À propos</a>
-	</nav>
+<header id="mapHeader" class="fuel-mobile-header">
+	<!-- FUEL_MAP_NAV -->
     <div class="map-selection">
 	<div id="controls">
-        <a href="/" class="brandmark" aria-label="Fuellytics — carte"><img src="/static/img/fuellytics_name.svg" alt="Fuellytics" width="130" height="38" /></a>
+        <!-- FUEL_MAP_BRAND -->
         <div class="select-field fuel-picker" id="fuelPicker">
         <span id="fuelPickerLabel">Carburant</span>
         <button id="fuelTrigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="fuelMenu" aria-labelledby="fuelPickerLabel fuelValue"><span id="fuelValue">E10</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
