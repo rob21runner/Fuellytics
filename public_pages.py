@@ -28,4 +28,8 @@ def map_config():
             routing="https://routing.openstreetmap.de/routed-car"
     except ValueError:
         routing="https://routing.openstreetmap.de/routed-car"
-    return '<script id="mapProviderConfig" type="application/json">'+json.dumps({"url":url,"credit":credit,"osrm":routing}).replace("<","\\u003c")+'</script>'
+    provider=os.getenv("MAP_BASEMAP_PROVIDER","raster").strip().lower()
+    if provider not in {"raster","openfreemap"}:provider="raster"
+    style=os.getenv("MAP_OPENFREEMAP_STYLE","liberty").strip().lower()
+    if style not in {"liberty","bright"}:style="liberty"
+    return '<script id="mapProviderConfig" type="application/json">'+json.dumps({"url":url,"credit":credit,"osrm":routing,"provider":provider,"vectorStyle":style}).replace("<","\\u003c")+'</script>'
