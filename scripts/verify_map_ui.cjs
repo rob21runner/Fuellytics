@@ -162,9 +162,10 @@ const records = [
         const r=document.querySelector(selector).getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};
       }));
       assert.deepEqual(openedControls,fixedControls,'Map controls never move when a station opens');
+      if(viewport.width<=640)assert.ok(await page.locator('.map-options').isHidden(),'Station drawer replaces lower toolbar');
       assert.equal(await page.locator('#comparisonNote').count(),0);
       const search=await page.locator('#searchForm').boundingBox(),searchButton=await page.locator('#searchButton').boundingBox(),arrow=await page.locator('#searchButton svg').boundingBox();
-      if(viewport.width<=560){ const controls=await page.locator('#controls').boundingBox();assert.ok(Math.abs(search.width-controls.width)<=1,'Mobile search fills the controls grid');assert.ok(await page.locator('#searchInput').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16),'No iOS focus zoom'); }else assert.ok(search.width<=240.1,'Compact desktop search width');
+      if(viewport.width<=640){ const header=await page.locator('#mapHeader').boundingBox(),fuel=await page.locator('#fuelPicker').boundingBox();assert.ok(fuel.x-search.x-search.width<=8&&header.x+header.width-fuel.x-fuel.width<=10,'Search and fuel fill the compact mobile row');assert.ok(await page.locator('#searchInput').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16),'No iOS focus zoom'); }else assert.ok(search.width<=240.1,'Compact desktop search width');
       assert.ok(search.height>=44,'Search field has a comfortable height');
       assert.ok(Math.abs(arrow.x+arrow.width/2-searchButton.x-searchButton.width/2)<1,'Arrow centered horizontally');
       assert.ok(Math.abs(arrow.y+arrow.height/2-searchButton.y-searchButton.height/2)<1,'Arrow centered vertically');
@@ -279,9 +280,10 @@ const records = [
       await page.evaluate(()=>{globalThis.fetch=qaOriginalFetch;});
       await selectFuel('E10');
       await page.locator('[data-station-id="101"]').waitFor();
+      const locationZoom=await page.evaluate(()=>Math.max(13,Math.round(map.getZoom())));
       await context.grantPermissions(['geolocation']);
       await page.click('#locateMe');
-      await page.waitForFunction(()=>map.getZoom()===13);
+      await page.waitForFunction(zoom=>map.getZoom()===zoom&&!!document.querySelector('.user-location-dot')&&Math.abs(map.getCenter().lng-5.447)<.001,locationZoom);
       await page.waitForFunction(()=>stationsCache.has(101));
       await page.evaluate(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:(success,error)=>error({code:1})}}));
       await page.click('#locateMe');
@@ -296,7 +298,7 @@ const records = [
         styled_dropdown:true,dropdown_keyboard:true,no_routine_status_box:true,marker_anchor_error_px:Math.round(anchorError*100)/100,
         weekend_price_not_old:true,one_sync_note:true,no_repeated_availability_warning:true,
         right_drawer_desktop:true,persistent_navigation:true,fuel_cards_switch_selection:true,
-        fixed_map_controls:true,mobile_full_width_search:true,centered_search_arrow:true,history_collapsed_by_default:true,
+        fixed_map_controls:true,mobile_search_and_fuel_fill_row:true,centered_search_arrow:true,history_collapsed_by_default:true,
         taller_search:true,selected_fuel_without_duplicate:true,
         opening_and_service_filters:true,late_responses_discarded:true,no_horizontal_overflow:true,no_precise_analytics:true,page_errors:errors});
       await context.close();

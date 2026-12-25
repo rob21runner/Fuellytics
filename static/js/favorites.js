@@ -138,7 +138,7 @@
             el.setAttribute('aria-label',saved?'Retirer des favoris':'Ajouter aux favoris');el.title=el.getAttribute('aria-label');
         });
         const launch=document.getElementById('showFavorites');
-        if(launch)launch.textContent=`☆ Favoris${store.list().length?' ('+store.list().length+')':''}`;
+        if(launch)(launch.querySelector('span')||launch).textContent=`Favoris${store.list().length?' ('+store.list().length+')':''}`;
         refresh();
     });
     root.addEventListener('storage',event=>{

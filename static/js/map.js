@@ -50,9 +50,25 @@ let requestVersion = 0, viewController = null, detailController = null;
 let fetchedBounds = null, fetchedAt = 0, fetchedKey = '', moveTimer = null;
 function positionChrome() {
     document.documentElement.style.setProperty('--map-header-bottom',`${Math.ceil(document.getElementById('mapHeader').getBoundingClientRect().bottom+10)}px`);
+    const attribution=document.querySelector('.leaflet-control-attribution');
+    if(attribution)document.documentElement.style.setProperty('--map-attribution-height',`${Math.ceil(attribution.getBoundingClientRect().height)}px`);
 }
-new ResizeObserver(positionChrome).observe(document.getElementById('mapHeader'));
+const chromeObserver=new ResizeObserver(positionChrome);chromeObserver.observe(document.getElementById('mapHeader'));
+const attributionControl=document.querySelector('.leaflet-control-attribution');if(attributionControl)chromeObserver.observe(attributionControl);
 positionChrome();
+const searchInput=document.getElementById('searchInput');
+function updateVisualViewport(){
+    const viewport=window.visualViewport;
+    const mobile=matchMedia('(max-width:640px)').matches;
+    const keyboard=mobile&&document.activeElement===searchInput&&!!viewport&&window.innerHeight-viewport.height>110;
+    document.body.classList.toggle('search-keyboard',keyboard);
+    document.documentElement.style.setProperty('--map-viewport-top',`${keyboard?Math.max(0,viewport.offsetTop):0}px`);
+    positionChrome();
+}
+window.visualViewport?.addEventListener('resize',updateVisualViewport);
+window.visualViewport?.addEventListener('scroll',updateVisualViewport);
+searchInput.addEventListener('focus',updateVisualViewport);
+searchInput.addEventListener('blur',updateVisualViewport);
 
 function element(tag, className, text) {
     const el = document.createElement(tag);
@@ -651,7 +667,7 @@ const filtersForm = document.getElementById('stationFiltersForm');
 const filtersButton = document.getElementById('showFilters');
 function syncFilterButton() {
     const count = Number(stationFilters.openNow) + Number(Boolean(stationFilters.service)) + Number(!stationFilters.hideRuptures);
-    filtersButton.textContent = count ? `Filtres (${count})` : 'Filtres';
+    (filtersButton.querySelector('span')||filtersButton).textContent = count ? `Filtres (${count})` : 'Filtres';
     filtersButton.dataset.filtered = String(count > 0);
 }
 function syncServiceHint() {
@@ -720,6 +736,7 @@ document.getElementById('searchForm').addEventListener('submit',async event=>{
         const {data} = await fetchJSON("https://geo.api.gouv.fr/communes?"+params,{signal:controller.signal});
         const coords=data.find(c=>Array.isArray(c.centre?.coordinates))?.centre.coordinates;
         if (!coords || !coords.every(Number.isFinite)) { status('Ville introuvable. Essayez un code postal.',true); return; }
+        searchInput.blur();
         map.flyTo([coords[1],coords[0]],13);
         trackEvent('search');
     } catch { status('Recherche indisponible. Déplacez la carte ou réessayez.',true); }

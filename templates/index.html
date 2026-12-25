@@ -2,14 +2,14 @@
 <html lang="fr">
 <head>
 	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 	<title>Prix des carburants près de chez vous | Fuellytics</title>
 	<meta name="description" content="Comparez les prix officiels des carburants et le coût réel de vos trajets.">
 	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
 	<link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/leaflet.css">
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 	<link rel="stylesheet" href="/static/css/style.css?v=0.1">
-	<link rel="stylesheet" href="/static/css/map.css?v=34">
+	<link rel="stylesheet" href="/static/css/map.css?v=35">
     <link rel="stylesheet" href="/static/css/favorites.css?v=3">
     <link rel="stylesheet" href="/static/css/route-search.css?v=1">
     <link rel="stylesheet" href="/static/css/station-reports.css?v=1">
@@ -88,7 +88,7 @@
 </div>
 <header id="mapHeader">
 	<nav id="floatingHeader" aria-label="Navigation principale">
-		<a href="/" class="nav-link current">Carte</a>
+		<a href="/" class="nav-link current" aria-current="page">Carte</a>
 		<a href="/overview" class="nav-link">Stats</a>
 		<a href="/about" class="nav-link">À propos</a>
 	</nav>
@@ -109,16 +109,16 @@
 		</select>
         </div>
         <form id="searchForm" role="search">
-		<input id="searchInput" type="search" placeholder="Ville ou CP" aria-label="Ville ou code postal" autocomplete="address-level2" />
+		<input id="searchInput" type="search" enterkeyhint="search" placeholder="Ville ou CP" aria-label="Ville ou code postal" autocomplete="address-level2" />
 		<button id="searchButton" type="submit" aria-label="Rechercher une ville"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
         </form>
         <button id="locateMe" type="button" aria-label="Autour de moi" title="Autour de moi">◎ <span class="locate-label">Autour de moi</span></button>
 	</div>
     <div class="map-options">
-        <button id="showFilters" type="button" class="favorites-launch" aria-haspopup="dialog">Filtres</button>
-        <button id="showFavorites" type="button" class="favorites-launch" aria-haspopup="dialog">☆ Favoris</button>
-        <button id="showRoute" type="button" class="favorites-launch" aria-haspopup="dialog" aria-label="Stations sur mon trajet">Trajet</button>
-        <a id="installFuellytics" href="/about#installation" class="favorites-launch" aria-haspopup="dialog">Installer</a>
+        <button id="showFilters" type="button" class="favorites-launch" aria-haspopup="dialog"><svg class="mobile-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span>Filtres</span></button>
+        <button id="showFavorites" type="button" class="favorites-launch" aria-haspopup="dialog"><svg class="mobile-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/></svg><span>Favoris</span></button>
+        <button id="showRoute" type="button" class="favorites-launch" aria-haspopup="dialog" aria-label="Stations sur mon trajet"><svg class="mobile-action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h9a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h9"/></svg><span>Trajet</span></button>
+        <a id="installFuellytics" href="/about#installation" class="favorites-launch" aria-haspopup="dialog"><svg class="mobile-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>Installer</span></a>
     </div>
     </div>
 </header>
@@ -261,11 +261,11 @@
 <script src="/static/js/trip.js?v=27"></script>
 <script src="/static/js/price-alerts.js?v=2"></script>
 <script src="/static/js/price-notifications.js?v=2"></script>
-<script src="/static/js/favorites.js?v=3"></script>
+<script src="/static/js/favorites.js?v=4"></script>
 <script src="/static/js/route-search.js?v=1"></script>
 <script src="/static/js/station-reports.js?v=1"></script>
 <script src="/static/js/station-share.js?v=1"></script>
 <script src="/static/js/map-provider.js?v=2"></script>
-<script src="/static/js/map.js?v=38"></script>
+<script src="/static/js/map.js?v=39"></script>
 </body>
 </html>
