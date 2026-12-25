@@ -411,3 +411,45 @@
  .map-page #floatingHeader .nav-link{height:44px;min-height:44px}
  .map-page .map-options{bottom:calc(env(safe-area-inset-bottom) + var(--map-attribution-height,28px) + 8px)}
 }
+/* Smaller price capsules, inspired by the original round OSM price badges.
+   The transparent icon footprint includes a short leader and exact GPS dot. */
+.map-page .price-marker{--marker-color:#254c91;background:none;border:0}
+.map-page .price-marker.marker-cheap{--marker-color:#087f4f}
+.map-page .price-marker.marker-expensive{--marker-color:#c63842}
+.map-page .price-marker.marker-rupture,.map-page .price-marker.marker-unknown{--marker-color:#68767c}
+.map-page .price-marker .station-pin{
+ --pin-color:var(--marker-color);position:relative;width:94px;height:44px;min-height:44px;padding:0;border:1px solid var(--pin-color);
+ border-radius:11px;background:#fff;color:#203a43;box-shadow:0 2px 6px #193e4829;text-align:center;
+}
+.map-page .price-marker .station-pin::after{display:none}
+.map-page .price-marker .pin-price{height:24px;min-height:24px;padding:1px 4px;line-height:22px;border-radius:10px 10px 0 0;background:var(--pin-color);color:#fff;font-size:16px;font-weight:750;letter-spacing:-.3px;font-variant-numeric:tabular-nums;white-space:nowrap;display:block}
+.map-page .price-marker .pin-price small{font-size:10px;font-weight:600;letter-spacing:0}
+.map-page .price-marker .station-pin.rupture .pin-price,.map-page .price-marker .station-pin.unknown .pin-price{font-size:12px;letter-spacing:0}
+.map-page .price-marker .pin-brand{height:18px;min-height:18px;padding:1px 5px;line-height:16px;display:flex;align-items:center;justify-content:center;gap:3px;background:#fff;color:#263d49;border-radius:0 0 10px 10px;font-size:10px;font-weight:600;overflow:hidden}
+.map-page .leaflet-container .price-marker .pin-brand img{display:block;width:14px;height:14px;flex:0 0 14px;object-fit:contain;max-width:100%}
+.map-page .leaflet-container .price-marker .pin-wordmark img{width:78px;height:16px;flex:0 1 78px;max-width:100%;object-fit:contain}
+.map-page .price-marker .pin-brand .brand-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map-page .price-marker .pin-status{display:grid;place-items:center;position:absolute;top:-5px;right:-5px;width:16px;height:16px;line-height:1;border:1px solid #fff;border-radius:50%;background:#a56620;color:#fff;padding:0;box-shadow:0 1px 3px #193e4826}
+.map-page .price-marker .pin-status svg{display:block;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.map-page .price-marker .station-location-stem{position:absolute;left:calc(50% - .5px);top:44px;height:8px;width:1px;background:var(--marker-color)}
+.map-page .price-marker .station-location-point{position:absolute;left:50%;top:100%;width:7px;height:7px;transform:translate(-50%,-50%);background:var(--marker-color);border:1.5px solid white;border-radius:50%;box-shadow:0 0 0 1px #193e4838}
+.map-page .price-marker.price-only .station-pin{width:76px;height:34px;min-height:34px;border-radius:17px}
+.map-page .price-marker.price-only .pin-price{height:32px;min-height:32px;line-height:30px;border-radius:16px}
+.map-page .price-marker.price-only .station-location-stem{top:34px;height:10px}
+.map-page .price-marker.is-selected .station-pin{outline:2px solid #176f80;outline-offset:2px;box-shadow:0 3px 9px #193e4840}
+.map-page .price-marker:focus-visible .station-pin,.map-page .cluster-marker:focus-visible .station-cluster{outline:3px solid #4aacc3;outline-offset:2px}
+.map-page .cluster-marker .station-cluster{box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:2px;width:92px;height:52px;padding:5px 7px;border:1px solid var(--map-border);border-radius:13px;background:var(--map-surface);color:var(--map-ink);box-shadow:0 2px 7px #193e4830;text-align:center}
+.map-page .cluster-marker .station-cluster strong{font-size:14px;line-height:17px;letter-spacing:-.2px;font-weight:750;white-space:nowrap}
+.map-page .cluster-marker .station-cluster strong small{font-size:9px;font-weight:600;color:var(--map-muted);letter-spacing:0}
+.map-page .cluster-marker .station-cluster>span{display:block;margin:0;font-size:10px;line-height:13px;color:var(--map-muted);font-weight:600}
+.map-page .cluster-marker .station-cluster>span b{color:#a56620;font-size:12px}
+.map-page .cluster-marker .cluster-scale{height:4px;margin-top:1px;display:flex;gap:1px;border-radius:3px;overflow:hidden;background:none}
+@media(prefers-color-scheme:dark){.map-page .cluster-marker .station-cluster>span b{color:#f2c07b}}
+
+/* Lift grouped price cards just above their centroid so a GPS fix at the
+   same point never masks the minimum price or station count. */
+.map-page .price-marker .pin-brand{padding-inline:3px}
+.map-page .price-marker .station-location-stem{height:10px}
+.map-page .cluster-marker .station-cluster{height:48px;padding-block:3px}
+.map-page .cluster-location-stem{position:absolute;left:calc(50% - .5px);top:48px;width:1px;height:12px;background:#526c73}
+.map-page .cluster-location-point{position:absolute;left:50%;top:100%;width:7px;height:7px;transform:translate(-50%,-50%);border:1.5px solid white;border-radius:50%;background:#526c73;box-shadow:0 0 0 1px #193e4838}

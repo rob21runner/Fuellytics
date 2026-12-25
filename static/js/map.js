@@ -111,7 +111,7 @@ function clearClusters() { clusterMarkers.forEach(marker=>map.removeLayer(marker
 function hideMarkers() { clearClusters(); stationsCache.forEach(marker => { if (map.hasLayer(marker)) map.removeLayer(marker); }); }
 function icon(station) {
     const geometry=U.markerGeometry(station);
-    return L.divIcon({className:geometry.compact?'price-marker price-only':'price-marker',html:U.markerHTML(station),iconSize:geometry.size,iconAnchor:geometry.anchor});
+    return L.divIcon({className:`price-marker${geometry.compact?' price-only':''} marker-${U.markerState(station)}`,html:U.markerHTML(station),iconSize:geometry.size,iconAnchor:geometry.anchor});
 }
 function updateSelection() {
     stationsCache.forEach((marker,id) => {
@@ -176,21 +176,19 @@ function updateMarkersVisibility() {
         members.forEach(marker=>map.removeLayer(marker));
         const key=members.map(m=>m.stationData.id).sort((a,b)=>a-b).join(',');
         active.add(key);
-        const prices=members.filter(m=>m.stationData.available && Number.isFinite(m.stationData.price)).map(m=>m.stationData.price);
-        const states=['cheap','normal','expensive','stale','rupture','unknown'];
-        const counts=states.map(state=>members.filter(m=>U.markerState(m.stationData)===state).length);
-        const old=members.some(m=>m.stationData.freshness==='stale');
-        const html=`<div class="station-cluster"><strong>${members.length} stations${old ? ' ◷' : ''}</strong><span>${prices.length ? 'dès '+U.price(Math.min(...prices))+' €' : members.some(m=>!m.stationData.rupture_type) ? 'Prix indisponibles' : 'Ruptures'}</span><div class="cluster-scale">${counts.map((count,i)=>`<i class="${states[i]}" style="flex:${count}"></i>`).join('')}</div></div>`;
+        const presentation=U.clusterPresentation(members.map(m=>m.stationData));
+        const html=presentation.html;
+        const clusterIcon=()=>L.divIcon({className:'cluster-marker',html,iconSize:presentation.size,iconAnchor:presentation.anchor});
         let marker=clusterMarkers.get(key);
         const bounds=L.latLngBounds(members.map(m=>m.getLatLng()));
         if (!marker) {
-            marker=L.marker(bounds.getCenter(),{bubblingMouseEvents:false,keyboard:true,title:`${members.length} stations : zoomer${old ? ' · Certains prix sont anciens' : ''}`,icon:L.divIcon({className:'cluster-marker',html,iconSize:[114,62],iconAnchor:[57,31]})});
+            marker=L.marker(bounds.getCenter(),{bubblingMouseEvents:false,keyboard:true,title:presentation.label,icon:clusterIcon()});
             marker.on('click',()=>map.setView(marker.memberBounds.getCenter(),Math.max(14,Math.min(17,map.getBoundsZoom(marker.memberBounds))),{animate:true}));
             marker.addTo(map);clusterMarkers.set(key,marker);
-        } else if (marker.clusterHTML!==html) marker.setIcon(L.divIcon({className:'cluster-marker',html,iconSize:[114,62],iconAnchor:[57,31]}));
+        } else if (marker.clusterHTML!==html) marker.setIcon(clusterIcon());
         marker.clusterHTML=html;
         marker.memberBounds=bounds; marker.setLatLng(bounds.getCenter());
-        marker.getElement()?.setAttribute('aria-label',`${members.length} stations : zoomer${old ? ' · Prix anciens' : ''}`);
+        marker.getElement()?.setAttribute('aria-label',presentation.label);marker.options.title=presentation.label;if(marker.getElement())marker.getElement().title=presentation.label;
     }
     for (const [key,marker] of clusterMarkers) if (!active.has(key)) {map.removeLayer(marker);clusterMarkers.delete(key);}
     updateSelection();
@@ -222,7 +220,7 @@ function mergeStations(rows,bounds,filterKey) {
         marker.stationData = station;
         marker.filterKey = filterKey;
         marker.visualSignature = signature;
-        marker.options.title = `${U.markerBrand(station) || 'Station-service'} · ${station.available ? U.price(station.price)+' €/L' : station.rupture_type ? 'Rupture' : 'Prix non communiqué'}${station.price !== null && station.price_stale ? ' · Dernier prix connu' : station.data_stale ? ' · Dernier relevé : '+U.date(station.source_seen_at) : ''}`;
+        marker.options.title = `${U.markerBrand(station) || 'Station-service'} · ${station.available ? U.price(station.price)+' €/L' : station.rupture_type ? 'Rupture' : 'Prix non communiqué'}${station.price !== null && station.price_stale ? ' · Dernier prix connu' : station.data_stale ? ' · Dernier relevé : '+U.date(station.source_seen_at) : station.freshness==='stale' ? ' · Dernier relevé ancien' : ''}`;
     }
     // Keep a bounded local cache, retaining visible/selected markers.
     for (const [id,marker] of stationsCache) {

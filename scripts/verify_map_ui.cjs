@@ -145,7 +145,7 @@ const records = [
       assert.equal(await page.locator('.brandmark img').getAttribute('src'),'/static/img/fuellytics_name.svg');
       assert.equal(await page.locator('.fuel-row').count(),1);
       assert.equal(await page.getByRole('button',{name:/^E10 ·/}).count(),0,'Selected fuel is shown only in the main price block');
-      assert.ok(await page.locator('[data-station-id="101"] .pin-brand img').evaluate(el=>el.getBoundingClientRect().width<=18.1),'Leaflet must not enlarge brand logos');
+      assert.ok(await page.locator('[data-station-id="101"] .pin-brand img').evaluate(el=>el.getBoundingClientRect().width<=78.1&&el.getBoundingClientRect().height<=16.1),'Wordmark fits the compact brand row');
       assert.ok(await page.locator('#fuelTrigger').isVisible());
       assert.equal(await page.locator('#fuelChoices').count(),0);
       assert.ok(await page.locator('.chart-axis-label').count()>=4);

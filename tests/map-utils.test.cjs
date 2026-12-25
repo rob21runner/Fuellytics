@@ -81,10 +81,29 @@ test('unknown brand marker is price-only with compact anchor; known labels remai
     const station={brand,available:true,price:1.910};
     assert.ok(!u.markerHTML(station).includes('pin-brand'));
     assert.match(u.markerHTML(station),/1,910/);
-    assert.deepEqual(u.markerGeometry(station),{size:[88,46],anchor:[44,46],compact:true});
+    assert.deepEqual(u.markerGeometry(station),{size:[76,44],anchor:[38,44],compact:true});
   }
   const station={brand:'TotalEnergies',available:true,price:1.910};
   assert.match(u.markerHTML(station),/pin-brand/);
   assert.match(u.markerHTML(station),/totalenergies.svg/);
-  assert.deepEqual(u.markerGeometry(station),{size:[108,70],anchor:[54,70],compact:false});
+  assert.deepEqual(u.markerGeometry(station),{size:[94,54],anchor:[47,54],compact:false});
+});
+
+
+test('wordmarks can be read without duplicate brand text; distinct variants remain named',()=>{
+  const exact=u.markerHTML({brand:'TotalEnergies',available:true,price:1.789});
+  assert.match(exact,/pin-wordmark/);assert.match(exact,/alt="TotalEnergies"/);assert.doesNotMatch(exact,/brand-label/);
+  const variant=u.markerHTML({brand:'Total Access',available:true,price:1.789});
+  assert.match(variant,/brand-label">Total Access</);assert.doesNotMatch(variant,/total\.svg/);
+  const symbol=u.markerHTML({brand:'Shell',available:true,price:1.789});assert.match(symbol,/shell\.svg/);assert.match(symbol,/brand-label">Shell</);
+  assert.match(u.markerHTML({available:false,rupture_type:'temporaire'}),/Rupture/);
+  assert.match(u.markerHTML({available:false}),/Prix n\.c\./);
+  assert.match(u.markerHTML({available:true,freshness:'stale',price:1.9}),/pin-status/);
+});
+test('cluster capsule preserves minimum and all availability categories without false zero',()=>{
+  const presentation=u.clusterPresentation([{available:true,price:1.7,comparison_class:'cheap'},{available:true,price:1.8,freshness:'stale'},{available:false,rupture_type:'temporaire'},{available:false}]);
+  assert.deepEqual(presentation.size,[92,60]);assert.deepEqual(presentation.anchor,[46,60]);assert.match(presentation.label,/4 stations dès 1,700/);assert.match(presentation.label,/anciens/);
+  for(const name of ['cheap','normal','rupture','unknown'])assert.match(presentation.html,new RegExp('class="'+name+'"'));
+  assert.doesNotMatch(presentation.html,/flex:0/);
+  assert.match(u.clusterPresentation([{available:false}]).html,/Prix n\.c\./);
 });

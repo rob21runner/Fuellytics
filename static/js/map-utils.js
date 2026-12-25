@@ -35,14 +35,35 @@
         return ['','stationservice','station','inconnu','inconnue','enseigneinconnue','nonrenseigne','nonrenseignee'].includes(normalize(name)) ? '' : name;
     }
     function markerGeometry(station) {
-        return markerBrand(station) ? {size:[108,70],anchor:[54,70],compact:false} : {size:[88,46],anchor:[44,46],compact:true};
+        return markerBrand(station) ? {size:[94,54],anchor:[47,54],compact:false} : {size:[76,44],anchor:[38,44],compact:true};
+    }
+    function markerBrandContent(title) {
+        const logo=brandLogo(title),name=normalize(title);
+        // Textual wordmarks need room to read, not a second copy of their text.
+        const wordmark=logo&&/^(totalenergies|totalenergie|total|intermarche|stationserviceintermarche|leclerc|eleclerc|esso|avia|eni|elan)$/.test(name);
+        if(wordmark)return `<span class="pin-brand pin-wordmark" aria-hidden="true"><img src="${logo}" alt="${escape(title)}" width="78" height="16" /></span>`;
+        // Symbol-only assets can sit beside a short, readable label. Variants
+        // of a textual wordmark use their actual name, not a duplicate logo.
+        const symbol=logo&&/^(shell|carrefour|auchan)$/.test(name);
+        return `<span class="pin-brand" aria-hidden="true">${symbol?`<img src="${logo}" alt="" width="14" height="14" />`:''}<span class="brand-label">${escape(title)}</span></span>`;
     }
     function markerHTML(station) {
-        const state = markerState(station);
-        const title = markerBrand(station);
-        const logo=brandLogo(title);
-        return `<div class="station-pin ${state}${station.freshness==='stale' ? ' is-stale' : ''}"><span class="pin-price">${station.available ? price(station.price) + '<small> €</small>' : state === 'rupture' ? 'Rupture' : '—'}</span>` +
-            (title ? `<span class="pin-brand">${logo ? `<img src="${logo}" alt="" width="18" height="18" />` : ''}<span class="brand-label">${escape(title)}</span></span>` : '') + `<span class="pin-status" aria-hidden="true">${state === 'rupture' ? '!' : state === 'unknown' ? '?' : station.freshness==='stale' ? '◷' : ''}</span></div><span class="station-location-stem" aria-hidden="true"></span><span class="station-location-point ${state}" aria-hidden="true"></span>`;
+        const state=markerState(station),title=markerBrand(station);
+        const old=station.freshness==='stale';
+        const priceText=station.available&&Number.isFinite(station.price) ? price(station.price)+'<small> €</small>' : state==='rupture'?'Rupture':'Prix n.c.';
+        const status=old ? '<span class="pin-status" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.5V8l2.4 1.4"/></svg></span>' : '';
+        return `<div class="station-pin ${state}${old?' is-stale':''}"><span class="pin-price">${priceText}</span>${title?markerBrandContent(title):''}${status}</div><span class="station-location-stem" aria-hidden="true"></span><span class="station-location-point ${state}" aria-hidden="true"></span>`;
+    }
+    function clusterPresentation(stations) {
+        const values=stations.filter(s=>s.available&&Number.isFinite(s.price)).map(s=>s.price);
+        const states=['cheap','normal','expensive','rupture','unknown'];
+        const counts=states.map(state=>stations.filter(s=>markerState(s)===state).length);
+        const old=stations.some(s=>s.freshness==='stale');
+        const min=values.length?price(Math.min(...values)):null;
+        const priceText=min?`<small>dès</small> ${min}<small> €</small>`:stations.every(s=>s.rupture_type)?'Ruptures':'Prix n.c.';
+        const label=`${stations.length} stations${min?' dès '+min+' €/L':''} : zoomer${old?' · Certains prix sont anciens':''}`;
+        const bars=counts.map((count,i)=>count?`<i class="${states[i]}" style="flex:${count}"></i>`:'').join('');
+        return {size:[92,60],anchor:[46,60],label,html:`<div class="station-cluster${old?' has-stale':''}"><strong>${priceText}</strong><span>${stations.length} stations${old?' <b aria-hidden="true">· ◷</b>':''}</span><div class="cluster-scale" aria-hidden="true">${bars}</div></div><span class="cluster-location-stem" aria-hidden="true"></span><span class="cluster-location-point" aria-hidden="true"></span>`};
     }
     function brandLogo(name) {
         const value=normalize(name);
@@ -120,5 +141,5 @@
         const station = center && Number.isSafeInteger(id) && id > 0 ? id : null;
         return {fuel, center, station};
     }
-    return { names, escape, price, level, normalize, date, status, markerState, markerBrand, markerGeometry, markerHTML, signature, sparkline, inside, offeredFuels, clusters, serviceIcon, brandLogo, sharedPriceView };
+    return { names, escape, price, level, normalize, date, status, markerState, markerBrand, markerGeometry, markerHTML, clusterPresentation, signature, sparkline, inside, offeredFuels, clusters, serviceIcon, brandLogo, sharedPriceView };
 });

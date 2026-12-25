@@ -62,7 +62,7 @@ const origin=process.argv[2]||'http://127.0.0.1:8128';const path=require('node:p
     return result;
    });
    assert.deepEqual(markers.map(m=>m.labels),[0,0,1]);
-   assert.deepEqual(markers.map(m=>[m.w,m.h]),[[88,34],[88,34],[108,58]]);
+   assert.deepEqual(markers.map(m=>[m.w,m.h]),[[76,34],[76,34],[94,44]]);
    assert.ok(markers.every(m=>m.error<=1.5),JSON.stringify(markers));
    await page.locator('#searchInput').fill('Ventabren');
    await page.locator('#searchButton').click();
