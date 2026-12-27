@@ -11,12 +11,14 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, UUID4, ValidationError, model_validator
-from sqlalchemy import and_, select, update
+from sqlalchemy import and_, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from billing import insert_for
-from db import get_db
+from db import get_db, lock_station_writes
+from enrich_stations import distance
+from public_pages import map_config
 from fuel_data import FUELS, fuel_status, utc
 from models import Station, StationFuelCurrent, StationReport
 from routes.account import same_origin
@@ -38,13 +40,18 @@ class StationSubmission(BaseModel):
     fuel: str | None = Field(default=None, max_length=8)
     price_mills: StrictInt | None = Field(default=None, ge=1, le=9999)
     details: str = Field(default="", max_length=280)
+    proposed_latitude: float | None = Field(default=None, ge=-90, le=90, strict=True, allow_inf_nan=False)
+    proposed_longitude: float | None = Field(default=None, ge=-180, le=180, strict=True, allow_inf_nan=False)
 
     @model_validator(mode="after")
     def valid_for_kind(self):
         fuel_report = self.kind in ("price", "rupture")
         if fuel_report and self.fuel not in FUELS:
             raise ValueError("Carburant inconnu")
-        if not fuel_report and (self.fuel is not None or not self.details):
+        coordinates = self.proposed_latitude is not None and self.proposed_longitude is not None
+        if (self.proposed_latitude is None) != (self.proposed_longitude is None) or coordinates and self.kind != "location":
+            raise ValueError("Position proposée invalide")
+        if not fuel_report and (self.fuel is not None or not self.details and not coordinates):
             raise ValueError("Précisez l’enseigne ou l’emplacement proposé")
         if (self.kind == "price") != (self.price_mills is not None):
             raise ValueError("Prix proposé invalide")
@@ -56,6 +63,13 @@ class StationSubmission(BaseModel):
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid")
     state: Literal["verified", "dismissed"]
+    apply_location: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def valid_decision(self):
+        if self.apply_location and self.state != "verified":
+            raise ValueError("Décision incompatible")
+        return self
 
 
 async def parse_body(request, model):
@@ -106,11 +120,28 @@ def submit(station_id: int, request: Request, response: Response,
     if not 0 < station_id <= 9223372036854775807:
         raise HTTPException(404, "Station introuvable.")
     values = dict(id=str(report.id), station_id=station_id, kind=report.kind, fuel_type=report.fuel,
-                  reported_price_mills=report.price_mills, details=report.details)
+                  reported_price_mills=report.price_mills, details=report.details,
+                  proposed_latitude=report.proposed_latitude, proposed_longitude=report.proposed_longitude)
     try:
-        if db.get(Station, station_id) is None:
+        existing = db.get(StationReport, values["id"])
+        if existing is not None:
+            if any(getattr(existing, field) != value for field, value in values.items()):
+                raise HTTPException(409, "Cette demande a déjà été utilisée.")
+            response.status_code = 200
+            return {"received": True}
+        station = db.get(Station, station_id)
+        if station is None:
             raise HTTPException(404, "Station introuvable.")
-        statement = insert_for(db, StationReport).values(**values, created_at=datetime.now(timezone.utc))
+        snapshot = {}
+        if report.proposed_latitude is not None:
+            if station.latitude is None or station.longitude is None:
+                raise HTTPException(422, "La station ne possède pas de position de référence.")
+            shift = distance(station.latitude, station.longitude, report.proposed_latitude, report.proposed_longitude)
+            if not 1 <= shift <= 5000:
+                raise HTTPException(422, "Déplacez le repère entre 1 m et 5 km de la position actuelle.")
+            snapshot = dict(original_latitude=station.latitude, original_longitude=station.longitude,
+                            original_location_source=station.location_source)
+        statement = insert_for(db, StationReport).values(**values, **snapshot, created_at=datetime.now(timezone.utc))
         inserted = db.scalar(statement.on_conflict_do_nothing(index_elements=["id"]).returning(StationReport.id))
         if inserted is None:
             existing = db.get(StationReport, values["id"])
@@ -127,18 +158,24 @@ def submit(station_id: int, request: Request, response: Response,
 @router.get("/admin/reports", response_class=HTMLResponse)
 def moderation_page(_reviewer: str = Depends(check_admin)):
     path = Path(__file__).resolve().parents[1] / "templates" / "station-reports.html"
-    return path.read_text(encoding="utf-8")
+    return path.read_text(encoding="utf-8").replace("<!-- PUBLIC_MAP_CONFIG -->", map_config())
 
 
 @router.get("/api/admin/reports")
 def moderation_list(state: ReportState = "pending", offset: int = Query(0, ge=0, le=100000),
+                    kind: Literal["price", "rupture", "brand", "location"] | None = None,
                     _reviewer: str = Depends(check_admin), db: Session = Depends(get_db)):
     report, current = StationReport, StationFuelCurrent
     order = (report.created_at, report.id) if state == "pending" else (report.reviewed_at.desc(), report.id)
     statement = select(report, Station, current).join(Station, Station.id == report.station_id).outerjoin(
         current, and_(current.station_id == report.station_id, current.fuel_type == report.fuel_type)
-    ).where(report.state == state).order_by(*order).offset(offset).limit(MAX_PAGE + 1)
-    rows = db.execute(statement).all()
+    ).where(report.state == state)
+    counts_query = select(report.state, func.count()).group_by(report.state)
+    if kind:
+        statement = statement.where(report.kind == kind)
+        counts_query = counts_query.where(report.kind == kind)
+    counts = dict(db.execute(counts_query).all())
+    rows = db.execute(statement.order_by(*order).offset(offset).limit(MAX_PAGE + 1)).all()
     result = []
     for item, station, fuel in rows[:MAX_PAGE]:
         result.append({
@@ -148,22 +185,59 @@ def moderation_list(state: ReportState = "pending", offset: int = Query(0, ge=0,
             "station": {"brand": station.brand_name, "address": station.adresse, "city": station.ville,
                         "lat": station.latitude, "lon": station.longitude},
             "official_fuel": fuel_status(fuel) if fuel else None,
+            "proposed_location": ({"lat": item.proposed_latitude, "lon": item.proposed_longitude}
+                                  if item.proposed_latitude is not None else None),
+            "original_location": ({"lat": item.original_latitude, "lon": item.original_longitude,
+                                   "source": item.original_location_source}
+                                  if item.original_latitude is not None else None),
+            "official_location": {"lat": station.official_latitude, "lon": station.official_longitude},
+            "location_applied_at": utc(item.location_applied_at),
+            "location_changed": item.proposed_latitude is not None and (
+                station.latitude != item.original_latitude or station.longitude != item.original_longitude),
         })
-    return {"reports": result, "next_offset": offset + MAX_PAGE if len(rows) > MAX_PAGE else None}
+    return {"reports": result, "next_offset": offset + MAX_PAGE if len(rows) > MAX_PAGE else None,
+            "counts": {key: counts.get(key, 0) for key in ("pending", "verified", "dismissed")}}
 
 
 @router.post("/api/admin/reports/{report_id}/decision")
 def resolve(report_id: UUID, reviewer: str = Depends(check_admin), decision: Decision = Depends(decision_body),
             db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
+    if decision.apply_location:
+        lock_station_writes(db.connection())
+    item = db.scalar(select(StationReport).where(StationReport.id == str(report_id)).with_for_update())
+    if item is None:
+        raise HTTPException(404, "Signalement introuvable.")
+    if item.state != "pending":
+        if item.state != decision.state or (item.location_applied_at is not None) != decision.apply_location:
+            raise HTTPException(409, "Ce signalement a déjà été traité.")
+        return {"state": decision.state}
+    has_position = item.kind == "location" and item.proposed_latitude is not None
+    if decision.apply_location and not has_position:
+        raise HTTPException(422, "Ce signalement ne contient pas de coordonnées à appliquer.")
+    if has_position and decision.state == "verified" and not decision.apply_location:
+        raise HTTPException(422, "Confirmez explicitement la correction cartographique.")
+    if decision.apply_location:
+        station = db.scalar(select(Station).where(Station.id == item.station_id).with_for_update())
+        if station is None:
+            raise HTTPException(404, "Station introuvable.")
+        if (station.latitude, station.longitude) != (item.original_latitude, item.original_longitude):
+            raise HTTPException(409, "La position a changé depuis le signalement. Vérifiez la nouvelle position avant de classer.")
     updated = db.scalar(update(StationReport).where(
         StationReport.id == str(report_id), StationReport.state == "pending"
-    ).values(state=decision.state, reviewed_at=now, reviewed_by=reviewer[:128]).returning(StationReport.id))
+    ).values(state=decision.state, reviewed_at=now, reviewed_by=reviewer[:128],
+             location_applied_at=now if decision.apply_location else None).returning(StationReport.id))
     if updated is None:
         existing = db.get(StationReport, str(report_id))
         if existing is None:
             raise HTTPException(404, "Signalement introuvable.")
-        if existing.state != decision.state:
+        if existing.state != decision.state or (existing.location_applied_at is not None) != decision.apply_location:
             raise HTTPException(409, "Ce signalement a déjà été traité.")
+    elif decision.apply_location:
+        # Keep the government source immutable; this provenance is not overwritten
+        # by either price ingestion or automatic OSM enrichment.
+        db.execute(update(Station).where(Station.id == item.station_id).values(
+            latitude=item.proposed_latitude, longitude=item.proposed_longitude,
+            location_source="manual:community:" + item.id, location_confidence=1.0, updated_at=now))
     db.commit()
     return {"state": decision.state}

@@ -1,287 +1,294 @@
-let daysRange = 7;
-const parisDate = new Intl.DateTimeFormat('fr-FR', {year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Paris'});
-function parisToday() {
-    const parts = Object.fromEntries(parisDate.formatToParts(new Date()).map(({type, value}) => [type, value]));
-    return new Date(Date.UTC(+parts.year, +parts.month - 1, +parts.day));
+'use strict';
+
+const $ = id => document.getElementById(id);
+const fmt = new Intl.NumberFormat('fr-FR');
+const pct = new Intl.NumberFormat('fr-FR', {style:'percent', maximumFractionDigits:1});
+const parisDate = new Intl.DateTimeFormat('fr-FR', {year:'numeric', month:'2-digit', day:'2-digit', timeZone:'Europe/Paris'});
+const parisDateTime = new Intl.DateTimeFormat('fr-FR', {dateStyle:'short', timeStyle:'short', timeZone:'Europe/Paris'});
+const shortDate = new Intl.DateTimeFormat('fr-FR', {day:'2-digit', month:'short', timeZone:'UTC'});
+const display = (value) => value === null || value === undefined ? '—' : fmt.format(value);
+function set(id, text) { $(id).textContent = text; }
+function make(tag, text, cls) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
 }
+function dateKey(value) {
+    const parts = Object.fromEntries(parisDate.formatToParts(value).map(({type,value}) => [type,value]));
+    return parts.year + '-' + parts.month + '-' + parts.day;
+}
+function asUTC(value) {
+    // The historical endpoint sends UTC timestamps, sometimes without a zone.
+    if (!value) return null;
+    const date = new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(value) ? value : value + 'Z');
+    return Number.isNaN(date.getTime()) ? null : date;
+}
+function dateTime(value) {
+    const date = asUTC(value);
+    return date ? parisDateTime.format(date) : 'Aucune exécution';
+}
+function parisToday() { return new Date(dateKey(new Date()) + 'T00:00:00Z'); }
 const moveDay = (date, days) => new Date(date.getTime() + days * 86400000);
-let endDate = parisToday();
-let startDate = moveDay(endDate, 1 - daysRange);
-let adminRequest = null, visitMap = null;
-
-const API_BASE_URL = `${window.location.protocol}//${window.location.host}`;
-
-function formatDate(date) {
-    return date.toISOString().split("T")[0];
-}
+const formatDate = date => date.toISOString().slice(0,10);
+let daysRange = 7, endDate = parisToday(), startDate = moveDay(endDate, 1-daysRange);
+let adminRequest = null, opsRequest = null, visitMap = null, cachedRegions = null;
+const legacyKpis = ['stat-unique-users','stat-new-users','stat-avg-visits','stat-station-views'];
+const opsKpis = ['opsTotal','opsBranded','opsCorrected','opsRuptures','pendingCount'];
 
 function updatePeriodLabel() {
-    const options = { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' };
-    const startStr = startDate.toLocaleDateString('fr-FR', options);
-    const endStr = endDate.toLocaleDateString('fr-FR', options);
-    document.getElementById("periodLabel").textContent = `${startStr} – ${endStr}`;
-    document.getElementById("nextPeriod").disabled = endDate >= parisToday();
+    const options = {day:'2-digit', month:'short', year:'numeric', timeZone:'UTC'};
+    const label = startDate.toLocaleDateString('fr-FR', options) + ' – ' + endDate.toLocaleDateString('fr-FR', options);
+    set('periodLabel', label);
+    set('productPeriod', label);
+    $('nextPeriod').disabled = endDate >= parisToday();
     document.querySelectorAll('.range-buttons button').forEach(button =>
         button.setAttribute('aria-pressed', String(Number(button.dataset.range) === daysRange)));
 }
 
-function loadAdminData() {
+function chip(id, label, state = '') {
+    set(id,label);
+    $(id).dataset.state = state;
+}
+function syncLabel(value) {
+    return {success:'Réussi',running:'En cours',failed:'Échec',error:'Échec',skipped:'Ignoré',partial:'Partiel'}[value] || (value ? 'Autre état' : 'Aucune exécution');
+}
+function elapsed(value) {
+    if (value == null || !Number.isFinite(value)) return '—';
+    if (value < 60) return 'moins d’une minute';
+    if (value < 3600) return Math.floor(value/60) + ' min';
+    if (value < 86400) return Math.floor(value/3600) + ' h ' + Math.floor(value%3600/60) + ' min';
+    return Math.floor(value/86400) + ' j ' + Math.floor(value%86400/3600) + ' h';
+}
+function renderOperations(data) {
+    const s = data.stations, q = data.reports, sync = data.sync, enrichment = data.enrichment;
+    set('operationsChecked', 'Actualisé à ' + new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}).format(asUTC(data.checked_at)||new Date()));
+    set('opsTotal',display(s.total)); set('opsAvailable',display(s.available)+' avec carburant disponible');
+    set('opsBranded',display(s.branded)); set('opsBrandCoverage',s.total ? pct.format(s.branded/s.total)+' de couverture' : 'Aucune station recensée');
+    $('brandMeter').firstElementChild.style.width = (s.total ? Math.min(100,s.branded/s.total*100) : 0)+'%';
+    set('opsCorrected',display(s.corrected_locations));
+    set('opsLocationCoverage',s.total ? pct.format(s.corrected_locations/s.total)+' des positions · source non officielle' : 'Aucune station recensée');
+    set('opsRuptures',display(s.interrupted));
+    set('pendingCount',display(q.pending));
+    chip('reportChip',q.pending ? 'À examiner' : 'File à jour',q.pending ? 'warn' : 'ok');
+    $('navPending').hidden = !q.pending; set('navPending',display(q.pending));
+    const breakdown = $('reportBreakdown'); breakdown.replaceChildren();
+    for(const [kind, label] of [['location','Positions'],['price','Prix'],['brand','Enseignes'],['rupture','Ruptures']]) {
+        const node = make('span',undefined,'chip'); node.append(make('b',display(q.pending_by_kind[kind]||0)),make('span',label)); breakdown.append(node);
+    }
+    set('reportHistory',display(q.verified)+' vérifiés · '+display(q.dismissed)+' classés sans suite');
+    const syncFailed = ['failed','error'].includes(sync.status);
+    chip('syncChip', sync.stale ? 'Données à vérifier' : syncFailed ? 'Dernier import en échec' : 'Données à jour', syncFailed ? 'error' : sync.stale ? 'warn' : 'ok');
+    set('syncLast',sync.last_success_at ? dateTime(sync.last_success_at) + ' · il y a ' + elapsed(sync.age_seconds) : 'Aucune réussite enregistrée');
+    set('syncRun',syncLabel(sync.status) + (sync.started_at ? ' · '+dateTime(sync.started_at) : ''));
+    set('syncDuration',sync.duration_ms == null ? '—' : fmt.format(Math.round(sync.duration_ms/100)/10)+' s');
+    set('syncPrices',display(sync.price_count)); set('syncErrors',display(sync.error_count));
+    set('enrichmentLast',enrichment.status ? syncLabel(enrichment.status)+(enrichment.finished_at?' · '+dateTime(enrichment.finished_at):'')+(enrichment.applied_count!=null?' · '+display(enrichment.applied_count)+' appliqués':'') : 'Aucune exécution');
+}
+async function loadOperations() {
+    opsRequest?.abort();
+    const controller = new AbortController(); opsRequest = controller;
+    $('operationsBody').setAttribute('aria-busy','true'); $('operationsError').hidden = true;
+    set('operationsChecked','Vérification en cours…');
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    try {
+        const response=await fetch('/api/admin/overview',{signal:controller.signal,cache:'no-store'});
+        if(!response.ok) throw new Error('overview');
+        const data=await response.json();
+        if(opsRequest!==controller) return;
+        renderOperations(data);
+    } catch {
+        if(opsRequest!==controller) return;
+        $('operationsError').hidden=false;
+        set('operationsChecked','Dernière vérification en échec');
+        // Explicit unavailable state instead of showing the previous values as current.
+        opsKpis.forEach(id=>set(id,'—'));
+        ['opsAvailable','opsBrandCoverage','opsLocationCoverage','reportHistory','syncRun','syncLast','syncDuration','syncPrices','syncErrors','enrichmentLast'].forEach(id=>set(id,'Indisponible'));
+        $('brandMeter').firstElementChild.style.width='0';
+        $('reportBreakdown').replaceChildren(); $('navPending').hidden=true;
+        chip('reportChip','Indisponible','warn');chip('syncChip','Indisponible','warn');
+    } finally {clearTimeout(timeout);if(opsRequest===controller)$('operationsBody').setAttribute('aria-busy','false');}
+}
+function validEvent(e) {return e && typeof e.user_id==='string' && e.user_id && typeof e.type==='string';}
+function renderSummaryStats(data) {
+    const users = new Set(), newUsers = new Set(), pageViewsPerUser = new Map();
+    let stationViews=0;
+    for(const e of data) {
+        if(!validEvent(e))continue;
+        users.add(e.user_id);
+        if(e.type==='new_user') newUsers.add(e.user_id);
+        if(e.type==='pageview') pageViewsPerUser.set(e.user_id,(pageViewsPerUser.get(e.user_id)||0)+1);
+        if(e.type==='stationClick') stationViews++;
+    }
+    const values=[...pageViewsPerUser.values()];
+    set('stat-unique-users',display(users.size));set('stat-new-users',display(newUsers.size));
+    set('stat-avg-visits',values.length?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(values.reduce((a,b)=>a+b,0)/values.length):'0');
+    set('stat-station-views',display(stationViews));
+}
+function graphSeries(data) {
+    const dayMap=new Map();
+    for(let d=startDate;d<=endDate;d=moveDay(d,1))dayMap.set(formatDate(d),{total:new Set(),new:new Set()});
+    for(const e of data) {
+        const at=asUTC(e?.timestamp);
+        if(!validEvent(e)||!at)continue;
+        const day=dayMap.get(dateKey(at));
+        if(!day)continue;
+        day.total.add(e.user_id); if(e.type==='new_user')day.new.add(e.user_id);
+    }
+    return [...dayMap].map(([day, counts])=>({day,total:counts.total.size,new:counts.new.size,returning:counts.total.size-counts.new.size}));
+}
+const NS='http://www.w3.org/2000/svg';
+function svg(tag, attrs, text) {
+    const elem=document.createElementNS(NS,tag);
+    Object.entries(attrs).forEach(([key,value])=>elem.setAttribute(key,value));
+    if(text!==undefined)elem.textContent=text;
+    return elem;
+}
+function renderUserGraph(data) {
+    const series=graphSeries(data), chart=$('chartUsers'), body=$('chartData').querySelector('tbody');
+    chart.replaceChildren();body.replaceChildren();
+    const rows=document.createDocumentFragment();
+    for(const point of series){
+        const row=make('tr');
+        for(const value of [point.day,display(point.total),display(point.new),display(point.returning)])row.append(make('td',value));
+        rows.append(row);
+    }
+    body.append(rows);
+    if(!series.some(point=>point.total)){
+        chart.append(make('p','Aucun visiteur enregistré sur cette période.','empty-note'));return;
+    }
+    // A native SVG chart, independent of external JavaScript CDNs.
+    const width=Math.max(280,Math.round(chart.clientWidth||480)), height=Math.max(200,Math.round(chart.clientHeight||250));
+    const left=34,right=10,top=10,bottom=28,innerW=width-left-right,innerH=height-top-bottom;
+    const max=Math.max(1,...series.map(p=>p.total));
+    const step=Math.max(1,Math.ceil(max/4)), ceiling=Math.ceil(max/step)*step;
+    const x=i=>left+(series.length===1?innerW/2:i/(series.length-1)*innerW);
+    const y=n=>top+(1-n/ceiling)*innerH;
+    const element=svg('svg',{viewBox:'0 0 '+width+' '+height,role:'img','aria-label':'Évolution quotidienne des visiteurs. Les chiffres détaillés sont disponibles sous le graphique.'});
+    for(let v=0;v<=ceiling;v+=step){
+        element.append(svg('line',{x1:left,y1:y(v),x2:width-right,y2:y(v),class:'gridline'}));
+        element.append(svg('text',{x:left-5,y:y(v)+4,'text-anchor':'end'},fmt.format(v)));
+    }
+    const labels=Math.min(series.length,width<350?3:6), indices=new Set(Array.from({length:labels},(_,i)=>Math.round(i/Math.max(1,labels-1)*(series.length-1))));
+    for(const i of indices){element.append(svg('text',{x:x(i),y:height-6,'text-anchor':i===0?'start':i===series.length-1?'end':'middle'},shortDate.format(new Date(series[i].day+'T00:00:00Z'))));}
+    for(const [key,color,stroke] of [['total','var(--admin-chart-blue)',2.5],['new','var(--admin-chart-green)',2],['returning','var(--admin-chart-gray)',1.8]]){
+        element.append(svg('polyline',{points:series.map((p,i)=>x(i)+','+y(p[key])).join(' '),fill:'none','stroke-width':stroke,'stroke-linecap':'round','stroke-linejoin':'round','vector-effect':'non-scaling-stroke',stroke:color}));
+        if(series.length<=30)for(let i=0;i<series.length;i++){
+            const dot=svg('circle',{cx:x(i),cy:y(series[i][key]),r:2.5,fill:color});
+            dot.append(svg('title',{},series[i].day+' : '+display(series[i][key])));element.append(dot);
+        }
+    }
+    chart.append(element);
+}
+function renderPathTable(data) {
+    const pathsByUser=new Map();
+    for(const e of data){
+        if(!validEvent(e)||e.type!=='pageview'||typeof e.page!=='string') continue;
+        const at=asUTC(e.timestamp);
+        if(!at)continue;
+        const pages=pathsByUser.get(e.user_id)||[]; pages.push({page:e.page.slice(0,120),at});pathsByUser.set(e.user_id,pages);
+    }
+    const counts=new Map();
+    for(const pages of pathsByUser.values()){
+        const path=pages.sort((a,b)=>a.at-b.at).slice(0,3).map(p=>p.page);
+        const key=JSON.stringify(path);counts.set(key,(counts.get(key)||0)+1);
+    }
+    const ranked=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,8), total=pathsByUser.size;
+    const tbody=$('pathsTable').querySelector('tbody');tbody.replaceChildren();
+    $('pathsEmpty').hidden=!!ranked.length;
+    for(const [key,count] of ranked){
+        const tr=make('tr'), route=make('td',undefined,'path-flow');
+        JSON.parse(key).forEach((page,i)=>{if(i)route.append(document.createTextNode(' › '));route.append(make('span',page,'path-step'));});
+        tr.append(route,make('td',display(count)),make('td',pct.format(count/total)));tbody.append(tr);
+    }
+}
+function renderGeolocPie(data) {
+    const allowed=data.filter(e=>e.type==='geolocUsed').length, denied=data.filter(e=>e.type==='geolocDenied').length,total=allowed+denied;
+    const target=$('geolocPie');target.replaceChildren();
+    if(!total){target.append(make('p','Aucune décision de géolocalisation enregistrée.','empty-note'));return;}
+    const ring=make('div',undefined,'geo-ring'); ring.style.setProperty('--allowed',allowed/total*100+'%');
+    const value=make('span');value.append(make('strong',pct.format(allowed/total)),make('small','autorisations'));ring.append(value);
+    const legend=make('div',undefined,'geo-legend');
+    for(const [label,n,kind] of [['Activée',allowed,'allowed'],['Refusée',denied,'denied']]){
+        const row=make('div');row.append(make('i',undefined,kind),make('span',label),make('b',display(n)));legend.append(row);
+    }target.append(ring,legend);
+}
+function containsRing([x,y],ring){
+    let inside=false;
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+        const [xi,yi]=ring[i],[xj,yj]=ring[j];
+        if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;
+    }return inside;
+}
+function containsPolygon(point,poly){return poly.length>0&&containsRing(point,poly[0])&&!poly.slice(1).some(ring=>containsRing(point,ring));}
+function containsRegion(point,geo){
+    if(geo?.type==='Polygon')return containsPolygon(point,geo.coordinates);
+    if(geo?.type==='MultiPolygon')return geo.coordinates.some(poly=>containsPolygon(point,poly));
+    return false;
+}
+async function renderVisitMap(data,signal) {
+    visitMap?.remove();visitMap=null;
+    $('mapStatus').textContent='Chargement des régions…';
+    if(typeof L==='undefined'){$('mapStatus').textContent='Carte indisponible.';return;}
+    try{
+        if(!cachedRegions){const r=await fetch('/static/regions.geojson',{signal});if(!r.ok)throw new Error();cachedRegions=await r.json();}
+        if(signal.aborted)return;
+        const features=cachedRegions.features||[], counts=new Map(features.map(f=>[f.properties.nom,0]));
+        const coords=data.filter(e=>e?.data&&e.data.latitude!=null&&e.data.longitude!=null).map(e=>[Number(e.data.longitude),Number(e.data.latitude)])
+            .filter(([lon,lat])=>Number.isFinite(lon)&&Number.isFinite(lat)&&lon>=-180&&lon<=180&&lat>=-90&&lat<=90);
+        for(const point of coords)for(const feature of features)if(containsRegion(point,feature.geometry)){
+            counts.set(feature.properties.nom,counts.get(feature.properties.nom)+1);break;
+        }
+        const max=Math.max(0,...counts.values()), shades=['#d9e8e4','#acd0bd','#78b991','#449d6a','#23864f'];
+        const map=L.map('visitMap',{center:[46.5,2.5],zoom:5,zoomControl:true,dragging:true,scrollWheelZoom:false,attributionControl:true});
+        visitMap=map;
+        const layer=L.geoJSON(cachedRegions,{
+            style:feature=>({fillColor:shades[Math.min(4,Math.floor((max?counts.get(feature.properties.nom)/max:0)*4))],weight:1,color:'#719188',fillOpacity:.9}),
+            onEachFeature:(feature,l)=>{const label=make('span',feature.properties.nom+' : '+display(counts.get(feature.properties.nom))+' visite(s)');l.bindTooltip(label,{sticky:true});}
+        }).addTo(map);
+        // Local vector boundaries only: no tile provider receives visitor data.
+        map.attributionControl.setPrefix(false); map.attributionControl.addAttribution('Contours de régions');
+        map.fitBounds([[41.2,-5.3],[51.3,9.7]],{padding:[5,5],animate:false,maxZoom:6});
+        $('mapStatus').textContent=max?'':'Aucune zone visitée enregistrée.';
+    }catch{if(!signal.aborted)$('mapStatus').textContent='Carte momentanément indisponible.';}
+}
+function resetAudience(){
+    legacyKpis.forEach(id=>set(id,'—'));
+    $('chartUsers').replaceChildren(make('p','Données indisponibles.','empty-note'));
+    $('chartData').querySelector('tbody').replaceChildren();$('pathsTable').querySelector('tbody').replaceChildren();
+    $('pathsEmpty').hidden=false;$('pathsEmpty').textContent='Données indisponibles.';
+    $('geolocPie').replaceChildren(make('p','Données indisponibles.','empty-note'));
+    visitMap?.remove();visitMap=null;set('mapStatus','Données indisponibles.');
+}
+async function loadAdminData(){
     updatePeriodLabel();
-    const params = `from=${formatDate(startDate)}&to=${formatDate(endDate)}`;
+    const params='from='+formatDate(startDate)+'&to='+formatDate(endDate);
     window.loadProductStats(params);
     adminRequest?.abort();
-    const controller = new AbortController();
-    adminRequest = controller;
-    fetch(`${API_BASE_URL}/api/admin/data?${params}`, {cache: 'no-store', signal: controller.signal})
-        .then(res => res.ok ? res.json() : null)
-        .then(data => {
-            if (!Array.isArray(data) || controller.signal.aborted) return;
-            renderSummaryStats(data);
-            renderUserGraph(data);
-            renderPathTable(data);
-            renderGeolocPie(data);
-            renderVisitMap(data, controller.signal);
-        }).catch(() => {});
+    const controller=new AbortController();adminRequest=controller;
+    $('audienceBody').setAttribute('aria-busy','true');$('audienceError').hidden=true;
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    try{
+        const response=await fetch('/api/admin/data?'+params,{cache:'no-store',signal:controller.signal});
+        if(!response.ok)throw new Error('audience');
+        const data=await response.json();
+        if(!Array.isArray(data))throw new Error('audience format');
+        if(adminRequest!==controller)return;
+        $('pathsEmpty').textContent='Aucun parcours enregistré sur cette période.';
+        renderSummaryStats(data);renderUserGraph(data);renderPathTable(data);renderGeolocPie(data);
+        renderVisitMap(data,controller.signal);
+    }catch{if(adminRequest===controller){$('audienceError').hidden=false;resetAudience();}}
+    finally{clearTimeout(timeout);if(adminRequest===controller)$('audienceBody').setAttribute('aria-busy','false');}
 }
-
-function renderSummaryStats(data) {
-    const users = new Set();
-    const newUsers = new Set();
-    const pageViewsPerUser = {};
-    let stationViews = 0;
-
-    data.forEach(e => {
-        users.add(e.user_id);
-        if (e.type === "new_user") {
-            newUsers.add(e.user_id);
-        }
-        if (e.type === "pageview") {
-            pageViewsPerUser[e.user_id] = (pageViewsPerUser[e.user_id] || 0) + 1;
-        }
-        if (e.type === "stationClick") {
-            stationViews++;
-        }
-    });
-
-    const values = Object.values(pageViewsPerUser);
-    const avgPageViews = values.length > 0
-        ? (values.reduce((a, b) => a + b, 0) / values.length).toFixed(2)
-        : "0";
-
-    document.getElementById("stat-unique-users").textContent = users.size;
-    document.getElementById("stat-new-users").textContent = newUsers.size;
-    document.getElementById("stat-avg-visits").textContent = avgPageViews;
-    document.getElementById("stat-station-views").textContent = stationViews;
+$('prevPeriod').addEventListener('click',()=>{endDate=moveDay(startDate,-1);startDate=moveDay(endDate,1-daysRange);loadAdminData();});
+$('nextPeriod').addEventListener('click',()=>{const nextEnd=moveDay(endDate,daysRange);endDate=nextEnd>parisToday()?parisToday():nextEnd;startDate=moveDay(endDate,1-daysRange);loadAdminData();});
+document.querySelectorAll('.range-buttons button').forEach(button=>button.addEventListener('click',()=>{daysRange=Number(button.dataset.range);endDate=parisToday();startDate=moveDay(endDate,1-daysRange);loadAdminData();}));
+$('refreshAll').addEventListener('click',()=>{loadOperations();loadAdminData();});
+$('operationsRetry').addEventListener('click',loadOperations);
+$('audienceRetry').addEventListener('click',loadAdminData);
+function updateNav(){
+    const hash=['#pilotage','#audience','#usage'].includes(location.hash)?location.hash:'#pilotage';
+    document.querySelectorAll('.admin-nav a[href^="#"]').forEach(a=>{if(a.getAttribute('href')===hash)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});
 }
-
-
-function renderUserGraph(data) {
-    const byDay = {};
-
-    data.forEach(e => {
-        const date = e.timestamp.split("T")[0];
-        if (!byDay[date]) byDay[date] = { total: new Set(), new: new Set(), returning: new Set() };
-
-        byDay[date].total.add(e.user_id);
-
-        if (e.type === "new_user") {
-            byDay[date].new.add(e.user_id);
-        } else {
-            byDay[date].returning.add(e.user_id);
-        }
-    });
-
-    const days = Object.keys(byDay).sort();
-    const newUsers = days.map(d => byDay[d].new.size);
-    const totalUsers = days.map(d => byDay[d].total.size);
-    const returningUsers = days.map(d => byDay[d].returning.size);
-
-    Plotly.newPlot("chartUsers", [
-        { x: days, y: totalUsers, name: "Total", type: "scatter", line: { color: "#2196f3" } },
-        { x: days, y: newUsers, name: "Nouveaux", type: "scatter", line: { color: "#4caf50" } },
-        { x: days, y: returningUsers, name: "Revenus", type: "scatter", line: { color: "#ff9800" } }
-    ], {
-        margin: { t: 30 },
-        yaxis: { title: "Utilisateurs" },
-        height: 372,
-        legend: { x: 0, y: 1.1, orientation: "h" }
-    }, {
-        responsive: true,
-        displayModeBar: false,
-        displaylogo: false
-    });
-}
-
-function renderPathTable(data) {
-    const pathsByUser = {};
-
-    data.forEach(e => {
-        if (e.type !== "pageview") return;
-        if (!pathsByUser[e.user_id]) pathsByUser[e.user_id] = [];
-        pathsByUser[e.user_id].push({ page: e.page, time: new Date(e.timestamp) });
-    });
-
-    const fullPaths = Object.values(pathsByUser).map(pages => {
-        const sorted = pages.sort((a, b) => a.time - b.time);
-        const shortPath = sorted.slice(0, 3).map(p => p.page).join(" → ");
-        return shortPath;
-    });
-
-    const counts = {};
-    fullPaths.forEach(path => {
-        counts[path] = (counts[path] || 0) + 1;
-    });
-
-    const sorted = Object.entries(counts)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5);
-
-    const total = Object.keys(pathsByUser).length;
-
-    // Affichage dans le tableau
-    const table = document.getElementById("pathsTable");
-    table.innerHTML = "";
-    sorted.forEach(([path, count], i) => {
-        const row = document.createElement("tr");
-        for (const value of [`#${i + 1}`, path, count, `${((count / total) * 100).toFixed(1)}%`]) {
-            const cell = document.createElement("td");
-            cell.textContent = value;
-            row.append(cell);
-        }
-        table.appendChild(row);
-    });
-}
-
-function renderGeolocPie(data) {
-    let allowed = 0, denied = 0;
-
-    data.forEach(e => {
-        if (e.type === "geolocUsed") allowed++;
-        else if (e.type === "geolocDenied") denied++;
-
-    });
-
-    const total = allowed + denied;
-    if (total === 0) {
-        document.getElementById("geolocPie").innerHTML = "Aucune donnée de géolocalisation.";
-        return;
-    }
-
-    Plotly.newPlot("geolocPie", [{
-        values: [allowed, denied],
-        labels: ["Activée", "Refusée"],
-        type: "pie",
-        marker: {
-            colors: ["#4caf50", "#f44336"]
-        },
-
-        textinfo: "label+percent",
-        hoverinfo: "label+value"
-    }], {
-        paper_bgcolor: 'rgba(0,0,0,0)',
-        plot_bgcolor: 'rgba(0,0,0,0)',
-        margin: { t: 0, b: 0, l: 0, r: 0 },
-        height: 100,
-        showlegend: false
-    }, {
-        responsive: true,
-        displayModeBar: false,
-        displaylogo: false
-    });
-}
-
-function getColor(intensity) {
-    if (intensity < 0.2) return '#e0f3f8';
-    if (intensity < 0.4) return '#abd9e9';
-    if (intensity < 0.6) return '#74add1';
-    if (intensity < 0.8) return '#4575b4';
-    return '#313695';
-}
-
-function renderVisitMap(data, signal) {
-    visitMap?.remove();
-    const currentMap = L.map("visitMap", {
-        center: [46.5, 2.5],
-        zoom: 5,
-        zoomControl: false,
-        dragging: false,
-        scrollWheelZoom: false,
-        attributionControl: false
-    });
-
-    visitMap = currentMap;
-    L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap'
-    }).addTo(currentMap);
-
-    const coords = data
-        .filter(e => e.data && e.data.latitude && e.data.longitude)
-        .map(e => [parseFloat(e.data.longitude), parseFloat(e.data.latitude)]) // GeoJSON = [lon, lat]
-        .filter(([lon, lat]) => !isNaN(lat) && !isNaN(lon));
-
-    fetch("/static/regions.geojson", {signal})
-        .then(res => res.json())
-        .then(geojson => {
-            if (signal.aborted || visitMap !== currentMap) return;
-            const regionCounts = {};
-
-            geojson.features.forEach(feature => {
-                regionCounts[feature.properties.nom] = 0;
-            });
-
-            coords.forEach(([lon, lat]) => {
-                const pt = turf.point([lon, lat]);
-                geojson.features.forEach(feature => {
-                    if (turf.booleanPointInPolygon(pt, feature)) {
-                        const nom = feature.properties.nom;
-                        regionCounts[nom]++;
-                    }
-                });
-            });
-
-            const max = Math.max(...Object.values(regionCounts));
-
-            L.geoJSON(geojson, {
-                style: feature => {
-                    const count = regionCounts[feature.properties.nom] || 0;
-                    const intensity = max ? count / max : 0;
-                    const color = getColor(intensity); // entre 0 et 1
-                    return {
-                        fillColor: color,
-                        weight: 1,
-                        color: '#444',
-                        fillOpacity: 0.6
-                    };
-                },
-                onEachFeature: (feature, layer) => {
-                    const name = feature.properties.nom;
-                    const count = regionCounts[name];
-                    layer.bindTooltip(`${name}<br>${count} visite(s)`, { sticky: true });
-                }
-            }).addTo(currentMap);
-        }).catch(() => {});
-
-}
-
-document.getElementById("prevPeriod").addEventListener("click", () => {
-    endDate = moveDay(startDate, -1);
-    startDate = moveDay(endDate, 1 - daysRange);
-    loadAdminData();
-});
-
-document.getElementById("nextPeriod").addEventListener("click", () => {
-    const nextEnd = moveDay(endDate, daysRange);
-    endDate = nextEnd > parisToday() ? parisToday() : nextEnd;
-    startDate = moveDay(endDate, 1 - daysRange);
-    loadAdminData();
-});
-
-document.querySelectorAll('.range-buttons button').forEach(button => button.addEventListener('click', () => {
-    daysRange = Number(button.dataset.range);
-    endDate = parisToday();
-    startDate = moveDay(endDate, 1 - daysRange);
-    loadAdminData();
-}));
-
-loadAdminData();
-
+window.addEventListener('hashchange',updateNav);updateNav();
+loadOperations();loadAdminData();

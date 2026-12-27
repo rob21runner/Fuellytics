@@ -10,7 +10,7 @@ const credentials={username:'qa-moderator',password:'local-report-qa'};
     try {
         const audiences=[
             {width:1440,kind:'price',decision:'Marquer vérifié',archive:'verified'},
-            {width:390,kind:'location',decision:'Classer sans suite',archive:'dismissed'}
+            {width:390,kind:'location',decision:'Comparer et valider',archive:'verified'}
         ];
         for(const {width,kind,decision,archive} of audiences){
             const visitor=await browser.newContext({viewport:{width,height:844}});
@@ -18,7 +18,7 @@ const credentials={username:'qa-moderator',password:'local-report-qa'};
             const errors=[];
             page.on('pageerror',error=>errors.push(error.message));
             await page.goto(origin+'/#fuel=SP95&lat=48.85&lon=2.35&station=1',{waitUntil:'domcontentloaded'});
-            const reportLink=page.getByRole('button',{name:'Signaler une erreur',exact:true});
+            const reportLink=page.getByRole('button',{name:kind==='location'?'Proposer une correction de position':'Signaler une erreur',exact:true});
             await reportLink.click();
             const dialog=page.getByRole('dialog',{name:'Signaler une erreur'});
             await dialog.waitFor();
@@ -30,6 +30,10 @@ const credentials={username:'qa-moderator',password:'local-report-qa'};
                 await dialog.getByLabel('Prix constaté (€/L)').fill('1,789');
             }else{
                 assert.equal(await dialog.getByLabel('Carburant').isVisible(),false);
+                await dialog.locator('#reportLocationMap .leaflet-marker-icon').waitFor();
+                const mapBox=await dialog.locator('#reportLocationMap').boundingBox();
+                await dialog.locator('#reportLocationMap').click({position:{x:mapBox.width*.65,y:mapBox.height*.62}});
+                await dialog.getByText(/Déplacement proposé/).waitFor();
                 await dialog.getByLabel('Adresse ou emplacement correct').fill('<img src=x onerror=alert(1)> Entrée côté rue');
             }
             await page.screenshot({path:`.private/station-report-${width}.png`});
@@ -56,8 +60,19 @@ const credentials={username:'qa-moderator',password:'local-report-qa'};
             }
             await admin.screenshot({path:`.private/station-review-${width}.png`});
             await card.getByRole('button',{name:decision,exact:true}).click();
+            if(kind==='location'){
+                const comparison=admin.getByRole('dialog',{name:'Comparer les positions'});
+                await comparison.waitFor();
+                await admin.screenshot({path:'.private/station-review-comparison-390.png'});
+                assert.equal(await comparison.getByRole('button',{name:'Appliquer la correction'}).isEnabled(),false);
+                await comparison.getByRole('checkbox').check();
+                await comparison.getByRole('button',{name:'Appliquer la correction'}).click();
+                await admin.getByText(/Correction de position appliquée/).waitFor();
+                await comparison.waitFor({state:'hidden'});
+            }
             await admin.getByText(/Aucun signalement dans cette liste/).waitFor();
-            await admin.getByLabel('Afficher',{exact:true}).selectOption(archive);
+            await admin.locator('[data-review-kind='+kind+']').click();
+            await admin.locator('[data-review-state='+archive+']').click();
             await admin.locator('.review-entry').getByText(/qa-moderator/).waitFor();
             assert.equal(await card.getByRole('button',{name:decision,exact:true}).count(),0);
             assert.deepEqual(errors,[]);

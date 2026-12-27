@@ -2,10 +2,7 @@
 
 Open a station card and choose **Signaler une erreur**. Reports can cover an
 incorrect price, a rupture, a brand or an inaccurate location. Price reports
-record the stated price and fuel. Brand and location reports require a short
-correction, such as the correct brand name or the address of the entrance.
-The form works without an account and asks for no contact information or GPS
-position.
+record the stated price and fuel. A dedicated correction button opens a map where the user moves the station marker, optionally adds a comment, and submits the proposed coordinates (1 m to 5 km from the current station). Brand and legacy text-only location reports require a short correction. The form works without an account and asks for no contact information or user GPS position.
 
 The queue at `/admin/reports` is linked from the existing admin dashboard and
 uses the same HTTP Basic credentials. The moderator can compare price and
@@ -15,9 +12,7 @@ decision, moderator and date. A concurrent decision can change a pending
 report only once. A repeated submission with the same identifier and content
 returns the original success result.
 
-The report affects the queue only. Moderation does not update government
-prices, stock status, brand metadata or display coordinates. Verified source
-corrections can be applied through the existing import or enrichment process.
+Anonymous reports affect only the queue. An authenticated moderator explicitly reviews a comparison map and confirms a coordinate correction to update only the display latitude/longitude with provenance manual:community:<report-id>. The official coordinates, prices, stock and brand remain unchanged. The decision records the original coordinates and source, reviewer, timestamp and proposal. If the current display coordinates changed after submission, the application conflicts and the moderator must reject the stale proposal. Imports and automatic enrichment preserve manual positions.
 The app renders comments as plain text in the moderator's browser.
 
 Reports are submitted to `POST /stations/{id}/reports`. Submissions and
@@ -44,3 +39,5 @@ reports at 1440 and 390 px against isolated SQLite.
 & 'E:\Python\Anaconda\envs\Fuellytics\python.exe' -m pytest tests/test_station_reports.py -q
 & 'E:\Python\Anaconda\envs\Fuellytics\python.exe' scripts/verify_station_reports_ui.py
 ```
+
+Revision 0007 adds nullable proposal, original and applied-at fields; existing reports remain readable. Apply via the existing migration owner, then deploy V2. Downgrading 0007 removes the correction audit fields, so do not downgrade a live queue casually. A code rollback may keep the additive migration.

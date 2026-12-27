@@ -426,6 +426,9 @@ function renderDetail(detail) {
         const dates=delayed.map(row=>row.source_seen_at).filter(value=>value && Number.isFinite(Date.parse(value))).sort((a,b)=>Date.parse(a)-Date.parse(b));
         heading.append(element('p','sync-note',dates.length ? `Dernier relevé de disponibilité : ${U.date(dates[0])}` : 'Date du dernier relevé non renseignée.'));
     }
+    if (window.FuelReports && Number.isFinite(detail.location?.lat) && Number.isFinite(detail.location?.lon)) {
+        heading.append(window.FuelReports.positionButton(detail, fuelType));
+    }
     box.append(heading);
     const hero = element('section','selected-fuel');
     hero.classList.toggle('is-unavailable',!selected?.available);

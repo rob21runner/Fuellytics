@@ -1,81 +1,129 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8" />
-    <title>Administration – Fuellytics</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
-    <link rel="stylesheet" href="/static/css/admin.css?v=2" />
-<link rel="stylesheet" href="/static/css/monetization.css?v=2">
-<link rel="stylesheet" href="/static/css/finalization.css?v=1">
-<meta name="robots" content="noindex,nofollow">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#f4f5f6">
+  <title>Administration | Fuellytics</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/leaflet.css">
+  <link rel="stylesheet" href="/static/css/finalization.css?v=1">
+  <link rel="stylesheet" href="/static/css/fuel-ui.css?v=1">
+  <link rel="stylesheet" href="/static/css/admin.css?v=3">
 </head>
-<body>
-<header class="admin-header">
-    <h1>Panneau d’administration</h1>
-    <a href="/admin/reports">Signalements de stations</a>
-    <div class="period-controls">
-        <div class="range-buttons">
-            <button data-range="7">7 jours</button>
-            <button data-range="30">30 jours</button>
-            <button data-range="365">1 an</button>
+<body class="fuel-ui admin-page">
+<a class="skip-link" href="#adminMain">Aller au contenu</a>
+<div class="admin-shell">
+  <aside class="admin-sidebar">
+    <div class="admin-identity">
+      <a class="fuel-brand" href="/admin" aria-label="Fuellytics Administration"><img src="/static/img/fuellytics_name.svg" alt="Fuellytics"></a>
+      <span class="private-label"><i></i> Espace privé</span>
+    </div>
+    <nav class="admin-nav" aria-label="Navigation administrative">
+      <a href="#pilotage" aria-current="location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Pilotage</span></a>
+      <a href="#audience"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20V12M10 20V8M16 20V4M22 20H2"/></svg><span>Audience</span></a>
+      <a href="#usage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 16l5-6 4 3 8-9M15 4h5v5M3 21h18"/></svg><span>Usage & revenus</span></a>
+      <a href="/admin/reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 21V4m0 1c5-4 9 4 15 0v12c-6 4-10-4-15 0"/></svg><span>Signalements</span><span id="navPending" class="nav-badge" hidden></span></a>
+    </nav>
+    <div class="sidebar-footer"><a class="admin-link" href="/">Retour au site <span aria-hidden="true">↗</span></a><p>Fuellytics · Administration</p></div>
+  </aside>
+  <main class="admin-main" id="adminMain">
+    <header class="admin-header" id="pilotage">
+      <div>
+        <p class="eyebrow">FUELLYTICS / ADMINISTRATION</p>
+        <h1>Tableau de bord</h1>
+        <p class="subtitle">Pilotez les données, l’activité et la qualité des stations.</p>
+      </div>
+      <button class="button" type="button" id="refreshAll"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Actualiser</button>
+    </header>
+    <section aria-labelledby="operationsTitle" class="admin-section" id="operations">
+      <div class="section-title"><h2 id="operationsTitle">État du service</h2><p id="operationsChecked" role="status">Vérification en cours…</p></div>
+      <div id="operationsError" class="error-banner" hidden role="status">L’état du service est momentanément indisponible. <button id="operationsRetry" type="button">Réessayer</button></div>
+      <div id="operationsBody" aria-busy="true">
+        <div class="ops-grid">
+          <article class="card kpi"><span>Stations recensées</span><strong id="opsTotal" class="loading-value">—</strong><small id="opsAvailable">Stations dans la base</small></article>
+          <article class="card kpi"><span>Enseignes renseignées</span><strong id="opsBranded" class="loading-value">—</strong><small id="opsBrandCoverage">Couverture des enseignes</small><div class="meter" id="brandMeter" aria-hidden="true"><i></i></div></article>
+          <article class="card kpi"><span>Positions enrichies</span><strong id="opsCorrected" class="loading-value">—</strong><small id="opsLocationCoverage">Positions distinctes de la source officielle</small></article>
+          <article class="card kpi"><span>Stations en rupture</span><strong id="opsRuptures" class="loading-value">—</strong><small>Au moins un carburant indisponible</small></article>
+        </div>
+        <div class="operations-cards">
+          <article class="card report-card">
+            <div class="card-header"><div><p class="eyebrow">MODÉRATION</p><h3>Signalements de stations</h3></div><span class="status-chip" id="reportChip">En attente</span></div>
+            <div class="report-highlight"><strong id="pendingCount" class="loading-value">—</strong><span>à traiter</span></div>
+            <div id="reportBreakdown" class="report-breakdown" aria-label="Signalements en attente par type"></div>
+            <p id="reportHistory" class="muted">Les contributions sont validées par un administrateur.</p>
+            <a class="button primary-button" href="/admin/reports">Ouvrir la file de modération <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="card sync-card">
+            <div class="card-header"><div><p class="eyebrow">DONNÉES</p><h3>Synchronisation & enrichissement</h3></div><span class="status-chip" id="syncChip">Vérification</span></div>
+            <dl class="detail-list">
+              <div><dt>Dernière importation réussie</dt><dd id="syncLast">—</dd></div>
+              <div><dt>Dernière exécution</dt><dd id="syncRun">—</dd></div>
+              <div><dt>Durée du dernier import</dt><dd id="syncDuration">—</dd></div>
+              <div><dt>Prix traités</dt><dd id="syncPrices">—</dd></div>
+              <div><dt>Erreurs d’import</dt><dd id="syncErrors">—</dd></div>
+              <div><dt>Dernier enrichissement</dt><dd id="enrichmentLast">—</dd></div>
+            </dl>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section class="admin-section" id="audience" aria-labelledby="audienceHeading">
+      <div class="section-title"><div><h2 id="audienceHeading">Audience</h2><p>Statistiques des visiteurs ayant autorisé la mesure.</p></div></div>
+      <div class="card period-controls" aria-label="Période d’analyse">
+        <div class="range-buttons" role="group" aria-label="Durée">
+          <button type="button" data-range="7" aria-pressed="true">7 jours</button><button type="button" data-range="30" aria-pressed="false">30 jours</button><button type="button" data-range="90" aria-pressed="false">90 jours</button><button type="button" data-range="365" aria-pressed="false">1 an</button>
         </div>
         <div class="period-nav">
-            <button id="prevPeriod">‹</button>
-            <span id="periodLabel"></span>
-            <button id="nextPeriod">›</button>
+          <button id="prevPeriod" class="icon-button" type="button" aria-label="Période précédente">‹</button>
+          <span id="periodLabel" aria-live="polite"></span>
+          <button id="nextPeriod" class="icon-button" type="button" aria-label="Période suivante">›</button>
         </div>
-    </div>
-</header>
-
-<div class="admin-grid">
-    <section class="box product-box" aria-labelledby="productHeading">
-        <h2 id="productHeading" class="box-title">Usage de Fuellytics</h2>
-        <p class="product-note">Mesure d’audience avec consentement. Les paiements confirmés proviennent de Stripe.</p>
-        <p id="productStatus" class="product-note" role="status"></p>
-        <div id="productStats"></div>
+      </div>
+      <div id="audienceError" class="error-banner" role="status" hidden>Les statistiques d’audience sont indisponibles. <button type="button" id="audienceRetry">Réessayer</button></div>
+      <div id="audienceBody" aria-busy="true">
+        <div id="summaryBox">
+          <article class="card kpi"><span>Visiteurs uniques</span><strong id="stat-unique-users" class="loading-value">—</strong><small>Visiteurs mesurés</small></article>
+          <article class="card kpi"><span>Nouveaux visiteurs</span><strong id="stat-new-users" class="loading-value">—</strong><small>Première visite identifiée</small></article>
+          <article class="card kpi"><span>Pages / visiteur</span><strong id="stat-avg-visits" class="loading-value">—</strong><small>Par visiteur avec pages vues</small></article>
+          <article class="card kpi"><span>Stations consultées</span><strong id="stat-station-views" class="loading-value">—</strong><small>Événements historiques</small></article>
+        </div>
+        <div class="audience-grid">
+          <article class="card chart-card" id="chartUsersBox">
+            <div class="card-header"><div><h3>Évolution des visiteurs</h3><p class="muted">Par jour · Europe/Paris</p></div></div>
+            <div class="chart-key"><span><i class="legend-swatch total"></i>Total</span><span><i class="legend-swatch new"></i>Nouveaux</span><span><i class="legend-swatch returning"></i>Déjà connus</span></div>
+            <div id="chartUsers" class="chart-area" aria-label="Courbe des visiteurs"></div>
+            <details class="chart-details"><summary>Consulter les chiffres du graphique</summary><div class="table-wrap"><table id="chartData"><thead><tr><th>Date</th><th>Total</th><th>Nouveaux</th><th>Connus</th></tr></thead><tbody></tbody></table></div></details>
+          </article>
+          <article class="card geo-card">
+            <div class="card-header"><div><h3>Géolocalisation</h3><p class="muted">Autorisations détectées</p></div></div>
+            <div id="geolocPie" class="geo-permissions"></div>
+          </article>
+          <article class="card" id="mapBox">
+            <div class="card-header"><div><h3>Zones visitées</h3><p class="muted">Événements agrégés par région, sans points individuels</p></div></div>
+            <div class="visit-map-container"><div id="visitMap" aria-label="Carte des régions visitées"></div><p id="mapStatus" class="map-status" role="status"></p></div>
+            <div class="map-key"><span>Moins de visites</span><i></i><span>Plus de visites</span></div>
+          </article>
+          <article class="card" id="pathsTableBox">
+            <div class="card-header"><div><h3>Parcours les plus fréquents</h3><p class="muted">Les trois premières pages de chaque visiteur</p></div></div>
+            <div class="table-wrap"><table id="pathsTable"><thead><tr><th scope="col">Parcours</th><th scope="col">Visiteurs</th><th scope="col">Part</th></tr></thead><tbody></tbody></table></div>
+            <p id="pathsEmpty" class="empty-note" hidden>Aucun parcours enregistré sur cette période.</p>
+          </article>
+        </div>
+      </div>
     </section>
-    <div class="box" id="chartUsersBox">
-        <div class="box-title">Évolution des utilisateurs</div>
-        <div id="chartUsers"></div>
-    </div>
-
-    <div id="summaryBox">
-        <div class="stat box">
-            <div class="label">👥 Utilisateurs uniques</div>
-            <div id="stat-unique-users">0</div>
-        </div>
-        <div class="stat box">
-            <div class="label">🆕 Nouveaux utilisateurs</div>
-            <div id="stat-new-users">0</div>
-        </div>
-        <div class="stat box">
-            <div class="label">🔁 Visites moyennes</div>
-            <div id="stat-avg-visits">0</div>
-        </div>
-        <div class="stat box">
-            <div class="label">⛽ Pompes visualisées</div>
-            <div id="stat-station-views">0</div>
-        </div>
-    </div>
-
-    <div class="box" id="pathsTableBox">
-        <div class="box-title">Parcours utilisateurs</div>
-        <table id="pathsTable"></table>
-    </div>
-
-    <div class="box" id="mapBox">
-        <div class="box-title">Carte des zones visitées</div>
-        <div id="visitMap" style="height: 372px; width: 100%;"></div>
-        <div id="geolocPie" class="map-overlay"></div>
-    </div>
+    <section class="admin-section product-box" id="usage" aria-labelledby="productHeading">
+      <div class="section-title"><div><h2 id="productHeading">Usage & revenus</h2><p class="product-note">Mesure d’audience avec consentement. Les paiements confirmés proviennent de Stripe.</p></div><span class="muted" id="productPeriod"></span></div>
+      <p id="productStatus" class="product-note" role="status"></p>
+      <button type="button" id="productRetry" class="button" hidden>Réessayer</button>
+      <div id="productStats" aria-busy="true"></div>
+    </section>
+    <footer class="admin-footer"><p>Les données affichées sont des estimations fondées sur les événements enregistrés et les sources disponibles. Aucun paiement ne peut être modifié depuis ce tableau.</p><a href="/">Retour à Fuellytics ↗</a></footer>
+  </main>
 </div>
-
-<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
-
-<script src="/static/js/admin-product.js?v=1"></script>
-<script src="/static/js/admin.js?v=2"></script>
+<script src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
+<script src="/static/js/admin-product.js?v=2"></script>
+<script src="/static/js/admin.js?v=3"></script>
 </body>
 </html>

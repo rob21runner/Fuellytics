@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from datetime import date, datetime, timezone, timedelta
 from collections import defaultdict
@@ -7,7 +8,7 @@ import os
 import secrets
 
 from db import get_db
-from models import Interaction
+from models import Interaction, Station, StationReport, StationFuelCurrent, SyncRun, EnrichmentRun
 import logger
 from product_metrics import period_bounds, summarize
 
@@ -100,3 +101,60 @@ def admin_period(first, last):
 def product_stats(from_: date = Query(..., alias="from"), to_: date = Query(..., alias="to"),
                   db: Session = Depends(get_db), _: str = Depends(check_admin)):
     return summarize(db, *admin_period(from_, to_))
+
+
+def _iso(value):
+    if value is None:
+        return None
+    return value.replace(tzinfo=timezone.utc).isoformat() if value.tzinfo is None else value.isoformat()
+
+
+def _duration_ms(start, end):
+    return int(max(0, (end - start).total_seconds()) * 1000) if start and end else None
+
+
+@router.get("/overview")
+def operations_overview(db: Session = Depends(get_db), _: str = Depends(check_admin)):
+    """Read-only operational aggregates. Do not return visitor data or raw exception messages."""
+    total, branded, corrected = db.execute(select(
+        func.count(Station.id),
+        func.count(Station.id).filter(Station.brand_name.is_not(None), Station.brand_name != ""),
+        func.count(Station.id).filter(Station.location_source.is_not(None), Station.location_source != "government",
+                                     Station.latitude.is_not(None), Station.longitude.is_not(None))
+    )).one()
+    available, interrupted = db.execute(select(
+        func.count(func.distinct(StationFuelCurrent.station_id)).filter(StationFuelCurrent.is_available.is_(True)),
+        func.count(func.distinct(StationFuelCurrent.station_id)).filter(
+            StationFuelCurrent.is_sold.is_(True), StationFuelCurrent.is_available.is_(False),
+            StationFuelCurrent.rupture_type.is_not(None))
+    )).one()
+    states = dict(db.execute(select(StationReport.state, func.count()).group_by(StationReport.state)).all())
+    kinds = dict(db.execute(select(StationReport.kind, func.count()).where(StationReport.state == "pending")
+                            .group_by(StationReport.kind)).all())
+    sync = db.scalar(select(SyncRun).order_by(SyncRun.started_at.desc(), SyncRun.id.desc()).limit(1))
+    successful_at = db.scalar(select(func.max(SyncRun.finished_at)).where(SyncRun.status == "success"))
+    enrichment = db.scalar(select(EnrichmentRun).order_by(EnrichmentRun.started_at.desc(), EnrichmentRun.id.desc()).limit(1))
+    now = datetime.now(timezone.utc)
+    age = max(0, (now - (successful_at.replace(tzinfo=timezone.utc) if successful_at.tzinfo is None else successful_at))
+              .total_seconds()) if successful_at else None
+    threshold = int(os.getenv("SYNC_STALE_SECONDS", "3600"))
+    return {
+        "checked_at": now.isoformat(),
+        "stations": {"total": total, "branded": branded, "corrected_locations": corrected,
+                     "available": available, "interrupted": interrupted},
+        "reports": {"pending": states.get("pending", 0), "verified": states.get("verified", 0),
+                    "dismissed": states.get("dismissed", 0), "pending_by_kind": kinds},
+        "sync": {"status": sync.status if sync else None,
+                 "last_success_at": _iso(successful_at), "age_seconds": age,
+                 "stale": age is None or age > threshold,
+                 "started_at": _iso(sync.started_at) if sync else None,
+                 "finished_at": _iso(sync.finished_at) if sync else None,
+                 "duration_ms": _duration_ms(sync.started_at, sync.finished_at) if sync else None,
+                 "station_count": sync.station_count if sync else None,
+                 "price_count": sync.price_count if sync else None,
+                 "rupture_count": sync.rupture_count if sync else None,
+                 "error_count": sync.error_count if sync else None},
+        "enrichment": {"status": enrichment.status if enrichment else None,
+                       "finished_at": _iso(enrichment.finished_at) if enrichment else None,
+                       "applied_count": enrichment.applied_count if enrichment else None},
+    }

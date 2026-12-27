@@ -110,3 +110,61 @@ def test_moderation_rejects_empty_or_unpaired_admin_credentials(database, monkey
         assert client.get("/api/admin/reports", auth=credentials,
                           headers={"Referer": "http://testserver/admin"}).status_code == 401
     assert len(admin.attempts_by_ip["testclient"]) == 2
+
+
+def location_sample(lat, lon, **changes):
+    return sample(kind="location", fuel=None, price_mills=None, details="",
+                  proposed_latitude=lat, proposed_longitude=lon, **changes)
+
+
+def test_location_moderation_is_explicit_and_survives_sync(database, monkeypatch):
+    client = report_client(database, monkeypatch)
+    before = client.get("/stations/1").json()["location"]
+    lat, lon = before["lat"] + .001, before["lon"] + .001
+    body = location_sample(lat, lon)
+    assert client.post("/stations/1/reports", headers=ORIGIN, json=body).status_code == 201
+    assert client.get("/stations/1").json()["location"] == before
+    reply = client.get("/api/admin/reports?kind=location", auth=ADMIN).json()
+    assert reply["counts"]["pending"] == 1
+    [item] = reply["reports"]
+    assert item["proposed_location"] == {"lat": lat, "lon": lon}
+    assert item["original_location"]["lat"] == before["lat"]
+    path = "/api/admin/reports/" + item["id"] + "/decision"
+    decision = {"state": "verified", "apply_location": True}
+    assert client.post(path, headers=ORIGIN, json=decision).status_code == 401
+    assert client.post(path, headers=ORIGIN, auth=ADMIN, json={"state": "verified"}).status_code == 422
+    assert client.post(path, auth=ADMIN, json=decision).status_code == 403
+    assert client.post(path, headers=ORIGIN, auth=ADMIN, json=decision).status_code == 200
+    assert client.post(path, headers=ORIGIN, auth=ADMIN, json=decision).status_code == 200
+    assert client.post("/stations/1/reports", headers=ORIGIN, json=body).status_code == 200
+    after = client.get("/stations/1").json()["location"]
+    assert (after["lat"], after["lon"]) == (lat, lon)
+    assert after["source"].startswith("manual:community:")
+    assert (after["official_lat"], after["official_lon"]) == (before["official_lat"], before["official_lon"])
+    reviewed = client.get("/api/admin/reports?state=verified", auth=ADMIN).json()["reports"][0]
+    assert reviewed["location_applied_at"] and reviewed["reviewed_by"] == ADMIN[0]
+    fetch_and_store(source=fixture(2), bind=database)
+    assert client.get("/stations/1").json()["location"] == after
+
+
+def test_location_out_of_range_partial_invalid_and_stale(database, monkeypatch):
+    client = report_client(database, monkeypatch)
+    path = "/stations/1/reports"
+    before = client.get("/stations/1").json()["location"]
+    lat, lon = before["lat"], before["lon"]
+    for a,b in [(None, lon), (True,lon), (90.1,lon), (lat+1,lon), (lat,lon)]:
+        assert client.post(path, headers=ORIGIN, json=location_sample(a,b)).status_code == 422
+    reports._buckets.clear()
+    body = location_sample(lat+.001,lon)
+    assert client.post(path, headers=ORIGIN, json=body).status_code == 201
+    with Session(database) as db:
+        station = db.get(Station, 1)
+        station.latitude = lat + .002
+        station.location_source = "osm"
+        db.commit()
+    decision = "/api/admin/reports/" + body["id"] + "/decision"
+    assert client.post(decision, headers=ORIGIN, auth=ADMIN,
+                       json={"state":"verified","apply_location":True}).status_code == 409
+    assert client.post(decision, headers=ORIGIN, auth=ADMIN,
+                       json={"state":"dismissed"}).status_code == 200
+    assert client.get("/stations/1").json()["location"]["lat"] == lat + .002

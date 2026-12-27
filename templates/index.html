@@ -12,7 +12,7 @@
 	<link rel="stylesheet" href="/static/css/map.css?v=36">
     <link rel="stylesheet" href="/static/css/favorites.css?v=3">
     <link rel="stylesheet" href="/static/css/route-search.css?v=1">
-    <link rel="stylesheet" href="/static/css/station-reports.css?v=1">
+    <link rel="stylesheet" href="/static/css/station-reports.css?v=2">
     <link rel="stylesheet" href="/static/css/monetization.css?v=2">
 	<link rel="manifest" href="/static/manifest.json?v=2">
 	<link rel="apple-touch-icon" href="/static/img/icons/apple-icon-180x180.png">
@@ -190,6 +190,17 @@
             <label for="reportPrice">Prix constaté (€/L)</label>
             <input id="reportPrice" type="text" inputmode="decimal" maxlength="5" placeholder="1,799" required>
         </div>
+        <div id="reportLocationField" class="report-location-field" hidden>
+            <p class="favorites-note">Déplacez le repère vert exactement sur la station (pas votre position). Vous pouvez aussi toucher la carte ou utiliser ses coordonnées.</p>
+            <div class="report-map-legend"><span>● Position actuelle</span><span>● Proposition</span></div>
+            <div id="reportLocationMap" class="report-location-map" aria-label="Carte pour déplacer la station"></div>
+            <div class="report-coordinates">
+                <label>Latitude <input id="reportLatitude" type="number" step="any" min="-90" max="90" inputmode="decimal"></label>
+                <label>Longitude <input id="reportLongitude" type="number" step="any" min="-180" max="180" inputmode="decimal"></label>
+            </div>
+            <div class="report-map-tools"><button id="reportCenter" type="button">Utiliser le centre</button><button id="reportResetPosition" type="button">Réinitialiser</button></div>
+            <p id="reportDistance" class="favorites-note" aria-live="polite"></p>
+        </div>
         <label id="reportDetailsLabel" for="reportDetails">Précision (facultatif)</label>
         <textarea id="reportDetails" rows="3" maxlength="280"></textarea>
         <p class="favorites-note">Le signalement sera vérifié. Évitez les informations personnelles.</p>
@@ -260,9 +271,9 @@
 <script src="/static/js/price-notifications.js?v=2"></script>
 <script src="/static/js/favorites.js?v=4"></script>
 <script src="/static/js/route-search.js?v=1"></script>
-<script src="/static/js/station-reports.js?v=1"></script>
+<script src="/static/js/station-reports.js?v=2"></script>
 <script src="/static/js/station-share.js?v=1"></script>
 <script src="/static/js/map-provider.js?v=2"></script>
-<script src="/static/js/map.js?v=40"></script>
+<script src="/static/js/map.js?v=41"></script>
 </body>
 </html>

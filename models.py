@@ -228,8 +228,20 @@ class StationReport(Base):
     created_at = Column(DateTime(timezone=True), nullable=False)
     reviewed_at = Column(DateTime(timezone=True))
     reviewed_by = Column(String(128))
+    proposed_latitude = Column(Float)
+    proposed_longitude = Column(Float)
+    original_latitude = Column(Float)
+    original_longitude = Column(Float)
+    original_location_source = Column(String)
+    location_applied_at = Column(DateTime(timezone=True))
 
     __table_args__ = (
+        CheckConstraint(
+            "(proposed_latitude IS NULL AND proposed_longitude IS NULL) OR "
+            "(kind = 'location' AND proposed_latitude IS NOT NULL AND proposed_longitude IS NOT NULL "
+            "AND proposed_latitude BETWEEN -90 AND 90 AND proposed_longitude BETWEEN -180 AND 180)",
+            name="ck_station_report_location"
+        ),
         CheckConstraint("kind IN ('price', 'rupture', 'brand', 'location')", name="ck_station_report_kind"),
         CheckConstraint("state IN ('pending', 'verified', 'dismissed')", name="ck_station_report_state"),
         CheckConstraint(

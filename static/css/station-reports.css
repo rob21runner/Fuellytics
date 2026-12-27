@@ -23,3 +23,59 @@
 .review-entry p {margin:4px 0 10px;}
 .review-details {white-space:pre-wrap;}
 .review-actions .review-verify {background:#176f80;color:white;border:0;}
+
+/* Direct location editor, matching the public Fuellytics visual system. */
+.map-page .station-position-action {
+    display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:4px 0;
+    font:600 13px/1.35 Inter,system-ui,sans-serif;color:var(--map-ink);background:none;border:0;text-align:left;
+    cursor:pointer; text-decoration:underline;text-underline-offset:3px;
+}
+.station-position-action:before {content:"";width:13px;height:13px;border:2px solid #4caf50;border-radius:50%;box-sizing:border-box;}
+#stationReport:has(#reportLocationField:not([hidden])) {width:min(560px,calc(100vw - 20px));max-height:90dvh;overflow-y:auto;}
+.report-location-field {display:grid;gap:7px;min-width:0;}
+.report-location-map {height:clamp(170px,34dvh,290px);width:100%;border:1px solid var(--map-border,#dce2df);border-radius:12px;overflow:hidden;background:#e6ebe7;}
+.report-map-legend {display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--map-ink,#25372d);}
+.report-map-legend span:first-child {color:#707e8c;} .report-map-legend span:last-child {color:#258a42;}
+.report-edit-pin {display:grid;place-items:center;}
+.report-edit-pin span {width:23px;height:23px;border:3px solid white;box-sizing:border-box;background:#269648;border-radius:50%;box-shadow:0 2px 6px #0006;}
+.report-coordinates {display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.report-coordinates label {min-width:0;}
+.report-map-tools {display:flex;flex-wrap:wrap;gap:8px;}
+.report-map-tools button {border:1px solid var(--map-border);border-radius:8px;color:var(--map-ink);background:var(--map-surface);min-height:44px;padding:8px;font:inherit;}
+#reportLocationMap .leaflet-control-attribution {font-size:9px;white-space:normal;}
+
+.reports-admin .account-shell {max-width:1050px;}
+.review-nav {display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 16px;}
+.review-nav a:first-child {margin-right:auto;}
+.review-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0;}
+.review-summary>div {padding:14px;background:var(--account-surface);border:1px solid var(--account-border);border-radius:12px;display:grid;gap:6px;}
+.review-summary span {font-size:12px;color:var(--account-muted,#62756c);}
+.review-summary strong {font-size:24px;font-variant-numeric:tabular-nums;}
+.review-summary>div:first-child strong {color:#32934b;}
+.review-toolbar {padding:10px 0;}
+.review-entry {padding:16px 0;}
+.review-entry h3 {font-size:17px;}
+.review-location-tag {font-size:13px;font-weight:600;color:#258a42;}
+.review-entry button.review-verify,.review-primary {min-height:44px;background:#258a42;color:white;border:0;border-radius:9px;padding:10px 14px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;}
+.review-entry .review-actions {margin-top:8px;}
+.review-location-dialog {width:min(620px,calc(100vw - 24px));max-height:90dvh;overflow:auto;box-sizing:border-box;background:var(--account-surface,#fff);color:var(--account-ink,#25372d);border:1px solid var(--account-border,#dce2df);border-radius:18px;padding:18px;box-shadow:0 12px 50px #0005;}
+.review-location-dialog::backdrop {background:#162b2370;}
+.review-dialog-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.review-dialog-heading h2{margin:0;font-size:20px;}
+.review-dialog-heading button {width:44px;height:44px;border:1px solid var(--account-border);border-radius:50%;background:var(--account-surface);color:var(--account-ink);font-size:24px;}
+.review-location-dialog input {width:20px;height:20px;accent-color:#258a42;}
+.review-location-dialog [hidden]{display:none;}
+.review-confirm {display:flex;gap:8px;align-items:center;margin:14px 0;font-size:14px;}
+.review-primary {width:100%;margin-top:6px;}
+.review-primary:disabled {opacity:.55;cursor:not-allowed;}
+.review-skeleton {height:118px;margin:12px 0;border-radius:12px;background:linear-gradient(100deg,#94a3b81c 30%,#94a3b833 50%,#94a3b81c 70%);background-size:200% 100%;animation:review-loading 1.3s infinite linear;}
+@keyframes review-loading{to{background-position:-200% 0;}}
+@media(prefers-reduced-motion:reduce){.review-skeleton{animation:none;}}
+@media(max-width:480px){.review-summary{gap:6px}.review-summary>div{padding:10px}.review-summary strong{font-size:20px}.review-toolbar select{max-width:100%}.review-location-dialog{padding:12px}}
+
+#stationReport .favorites-heading {position:sticky;top:-18px;z-index:1100;padding:12px 0;background:var(--map-surface,#fff);}
+.map-page #reportSend {background:#258a42;}
+.review-filter-group {display:flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--account-border);border-radius:11px;background:var(--account-surface);}
+.review-filter-group button {min-height:44px;padding:7px 10px;border:0;border-radius:8px;font-size:13px;font-weight:600;background:transparent;color:var(--account-ink);}
+.review-filter-group button[aria-pressed=true] {background:#258a42;color:#fff;}
+@media(max-width:480px){.review-nav{gap:8px;margin:0 0 12px}.review-nav img{width:103px;height:auto}.review-nav .back-map{font-size:12px;margin:0}.review-nav a:first-child{margin-right:auto}.review-filter-group button{padding:7px 8px;font-size:12px}.review-toolbar{gap:8px}}
