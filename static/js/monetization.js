@@ -1,41 +1,46 @@
 /* First-party contextual banners; optional analytics remain off without consent. */
 (function(){
     let analyticsOverride=null;
-    function analytics(){
-        if(analyticsOverride!==null)return analyticsOverride;
+    function preference(){
         try{
             const raw=document.cookie.split('; ').find(v=>v.startsWith('fuellytics_privacy='))?.split('=').slice(1).join('=');
             const data=JSON.parse(atob(decodeURIComponent(raw||'').replace(/-/g,'+').replace(/_/g,'/')));
             const age=Date.now()/1000-data.at;
-            return data.v===1&&data.analytics===true&&age>=0&&age<=180*86400;
-        }catch{return false;}
+            return data.v===1&&typeof data.analytics==='boolean'&&age>=0&&age<=180*86400?data.analytics:null;
+        }catch{return null;}
+    }
+    function analytics(){return analyticsOverride!==null?analyticsOverride:preference()===true;}
+    function basic(){
+        if(navigator.globalPrivacyControl===true||navigator.doNotTrack==='1')return false;
+        const value=document.cookie.split('; ').find(v=>v.startsWith('fuellytics_audience_basic='))?.split('=')[1];
+        return value==='on'||(value!=='off'&&preference()!==false);
     }
     if(!analytics())try{localStorage.removeItem('userId');}catch{}
-    async function choose(allow){
+    async function choose(allow, basicChoice=basic()){
         if(!allow){analyticsOverride=false;try{localStorage.removeItem('userId');}catch{}}
-        const response=await fetch('/privacy/preferences',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({analytics:allow})});
+        const response=await fetch('/privacy/preferences',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({analytics:allow,basic:basicChoice})});
         if(!response.ok)throw new Error('Impossible d’enregistrer ce choix.');
         // After the response the cookie is authoritative, including changes made in other tabs.
         analyticsOverride=null;
         if(!allow)try{localStorage.removeItem('userId');}catch{}
-        dispatchEvent(new CustomEvent('fuel:privacy',{detail:{analytics:analytics()}}));
+        dispatchEvent(new CustomEvent('fuel:privacy',{detail:{analytics:analytics(),basic:basic()}}));
     }
     function showPrivacy(){
         document.getElementById('privacyDialog')?.remove();
         const dialog=document.createElement('dialog');dialog.id='privacyDialog';dialog.className='privacy-dialog';
         const title=document.createElement('h2');title.textContent='Votre confidentialité';
-        const text=document.createElement('p');text.textContent='Les publicités contextuelles sont servies par Fuellytics, sans suivi publicitaire. Vous pouvez autoriser une mesure d’audience facultative, sans votre position précise. Elle est désactivée par défaut.';
+        const text=document.createElement('p');text.textContent='Le comptage quotidien estime le nombre de navigateurs, sans identifiant individuel ni localisation. Vous pouvez le refuser. Les statistiques détaillées restent facultatives, sans suivi publicitaire personnalisé.';
         const status=document.createElement('p');status.setAttribute('role','status');
         const actions=document.createElement('div');actions.className='privacy-actions';
-        for(const [allow,label] of [[false,'Refuser la mesure'],[true,'Autoriser la mesure']]){
+        for(const [allow,simple,label] of [[false,false,'Tout refuser'],[false,true,'Comptage simple uniquement'],[true,true,'Autoriser les détails']]){
             const button=document.createElement('button');button.type='button';button.textContent=label;
-            button.onclick=async()=>{try{await choose(allow);dialog.close();dialog.remove();}catch(e){status.textContent=e.message;}};actions.append(button);
+            button.onclick=async()=>{try{await choose(allow,simple);dialog.close();dialog.remove();}catch(e){status.textContent=e.message;}};actions.append(button);
         }
         const close=document.createElement('button');close.type='button';close.textContent='Fermer';close.onclick=()=>{dialog.close();dialog.remove();};
         dialog.append(title,text,actions,status,close);document.body.append(dialog);dialog.showModal();
     }
     document.addEventListener('click',event=>{if(event.target.closest('[data-privacy-settings]')){event.preventDefault();showPrivacy();}});
-    window.FuelPrivacy={analytics,choose,show:showPrivacy};
+    window.FuelPrivacy={analytics,basic,choose,show:showPrivacy};
     let config={ad_free:true,campaign:null};
     try{config=JSON.parse(document.getElementById('monetizationBootstrap')?.textContent||'null')||config;}catch{}
     const lastImpression = new Map(), observed = new Map();

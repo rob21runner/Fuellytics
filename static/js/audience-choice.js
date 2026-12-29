@@ -1,4 +1,4 @@
-/* A visible, optional choice. No identifier or measurement before authorization. */
+/* Non-blocking information and optional consent for detailed statistics. */
 (() => {
  'use strict';
  function hasChoice(){
@@ -10,21 +10,25 @@
   }catch{return false;}
  }
  if(!window.FuelPrivacy||hasChoice()||document.getElementById('audienceChoice'))return;
+ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',show,{once:true});return;}
+ show();
+ function show(){
  const box=document.createElement('aside');box.id='audienceChoice';box.className='audience-choice';
  box.setAttribute('aria-label','Choix de la mesure d’audience');
  const title=document.createElement('strong');title.textContent='Aidez-nous à améliorer Fuellytics';
- const copy=document.createElement('p');copy.textContent='Autorisez des statistiques d’usage sans position précise ? Ce choix est facultatif.';
+ const copy=document.createElement('p');copy.textContent='Le comptage quotidien sans identifiant individuel est actif par défaut. Les statistiques détaillées restent facultatives.';
  const actions=document.createElement('div');actions.className='audience-choice-actions';
  const error=document.createElement('p');error.className='audience-choice-status';error.setAttribute('role','status');
  const info=document.createElement('a');info.href='/about#privacy';info.textContent='En savoir plus';
- for(const [allow,label] of [[false,'Refuser'],[true,'Autoriser']]){
+ for(const [allow,simple,label] of [[false,false,'Tout refuser'],[true,true,'Autoriser les détails'],[false,true,'Comptage simple']]){
   const button=document.createElement('button');button.type='button';button.textContent=label;
   button.addEventListener('click',async()=>{
    actions.querySelectorAll('button').forEach(b=>b.disabled=true);
-   try{await window.FuelPrivacy.choose(allow);box.remove();}
+   try{await window.FuelPrivacy.choose(allow,simple);box.remove();}
    catch{error.textContent='Choix non enregistré. Réessayez.';actions.querySelectorAll('button').forEach(b=>b.disabled=false);}
   });actions.append(button);
  }
  box.append(title,copy,actions,info,error);document.body.append(box);
  window.addEventListener('fuel:privacy',()=>{if(hasChoice())box.remove();});
+ }
 })();

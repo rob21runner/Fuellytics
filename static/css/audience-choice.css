@@ -3,3 +3,5 @@
 @media(prefers-reduced-motion:reduce){.audience-choice{animation:none}}@keyframes audience-appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 .map-page:has(dialog[open]) .audience-choice{display:none}
+
+.audience-choice-actions button:last-child{grid-column:1/-1}

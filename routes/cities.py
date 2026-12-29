@@ -122,11 +122,14 @@ def canonical_origin():
 
 
 def render(title, description, body, canonical=None, indexable=True, status=200, city=""):
-    return HTMLResponse(PAGE.substitute(
+    html = PAGE.substitute(
         title=escape(title), description=escape(description), body=body, city=escape(city), header=public_header("/prix-carburant"),
         canonical=metadata(title,description,canonical_origin(),canonical) if canonical else "",
         robots="" if indexable else '<meta name="robots" content="noindex,follow">'
-    ), status_code=status, headers={"Cache-Control": "public, max-age=30" if status == 200 else "no-store"})
+    )
+    if status == 200:
+        html = html.replace("</head>", '<link rel="stylesheet" href="/static/css/audience-choice.css?v=3"></head>').replace("</body>", '<script src="/static/js/audience-choice.js?v=2"></script><script src="/static/js/daily-audience.js?v=1" defer></script></body>')
+    return HTMLResponse(html, status_code=status, headers={"Cache-Control": "public, max-age=30" if status == 200 else "no-store"})
 
 
 def search_form(search="", fuel="E10"):

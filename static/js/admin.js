@@ -272,6 +272,19 @@ async function loadDeliveries(params, signal) {
         if(!r.ok)throw new Error();
         const d=await r.json();if(signal.aborted)return;
         set('deliveryTotal',display(d.total));
+        const visitors=d.daily_browsers;
+        set('dailyBrowsersTotal',visitors?.available_since?display(visitors.total):'–');
+        set('dailyBrowsersStatus',visitors?.available_since?'Mesure disponible depuis le '+visitors.available_since+'.':'Pas encore de données de fréquentation quotidienne.');
+        const dailyBrowserGraph=$('dailyBrowsersGraph');dailyBrowserGraph.replaceChildren();
+        const browserDays=new Map((visitors?.daily||[]).map(x=>[x.day,x.count]));
+        const browserMax=Math.max(1,...browserDays.values());
+        if(visitors?.available_since && endDate>=startDate){
+            for(let day=startDate;day<=endDate;day=moveDay(day,1)){
+                const key=formatDate(day),n=browserDays.get(key)||0;
+                const cell=make('div');cell.title=key+' : '+display(n)+' navigateur(s) estimé(s)';
+                const bar=make('i');bar.style.height=(n/browserMax*100)+'%';cell.append(bar);dailyBrowserGraph.append(cell);
+            }
+        }
         for(const [key,id] of Object.entries(ids))set(id,display(d.pages[key]));
         const series=new Map(d.daily.map(x=>[x.day,x.count]));
         const max=Math.max(1,...series.values());
@@ -283,7 +296,7 @@ async function loadDeliveries(params, signal) {
             }
         }
         set('deliveryStatus',!d.enabled?'Comptage désactivé sur le serveur.':d.available_since?'Données disponibles depuis le '+d.available_since+'. Les jours antérieurs ne sont pas mesurés.':'Aucune page comptabilisée depuis l’activation du compteur.');
-    }catch{if(!signal.aborted){set('deliveryTotal','—');Object.values(ids).forEach(id=>set(id,'—'));set('deliveryStatus','Comptage indisponible. Vérifiez la migration 0011.');}}
+    }catch{if(!signal.aborted){set('deliveryTotal','—');Object.values(ids).forEach(id=>set(id,'—'));set('deliveryStatus','Comptage indisponible. Vérifiez les migrations 0011–0012.');set('dailyBrowsersTotal','–');set('dailyBrowsersStatus','Comptage indisponible.');$('dailyBrowsersGraph').replaceChildren();}}
     finally{if(!signal.aborted)card.setAttribute('aria-busy','false');}
 }
 

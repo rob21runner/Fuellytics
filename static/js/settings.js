@@ -17,10 +17,14 @@
  localStorage.setItem('hideRuptures',String($('hideRupturesSetting').checked));localStorage.setItem('stationsOpenNow',String($('openNowSetting').checked));$('vehicleStatus').textContent='Préférences enregistrées sur cet appareil.';
  }catch{$('vehicleStatus').textContent='Impossible d’enregistrer les préférences.';}});
  get();
- const toggle=$('analyticsSetting');toggle.checked=window.FuelPrivacy.analytics();
+ const toggle=$('analyticsSetting'),basic=$('basicAudienceSetting');toggle.checked=window.FuelPrivacy.analytics();basic.checked=window.FuelPrivacy.basic();
+ basic.addEventListener('change',async()=>{basic.disabled=true;
+ try{await window.FuelPrivacy.choose(window.FuelPrivacy.analytics(),basic.checked);$('analyticsStatus').textContent=basic.checked?'Comptage quotidien activé.':'Comptage quotidien désactivé.';}
+ catch{$('analyticsStatus').textContent='Impossible d’enregistrer ce choix. Réessayez.';}
+ finally{basic.checked=window.FuelPrivacy.basic();basic.disabled=false;}});
  toggle.addEventListener('change',async()=>{toggle.disabled=true;
  try{await window.FuelPrivacy.choose(toggle.checked);$('analyticsStatus').textContent=toggle.checked?'Mesure autorisée.':'Mesure désactivée.';}
  catch{$('analyticsStatus').textContent='Impossible d’enregistrer ce choix. Réessayez.';}
  finally{toggle.checked=window.FuelPrivacy.analytics();toggle.disabled=false;}});
- window.addEventListener('fuel:privacy',()=>{toggle.checked=window.FuelPrivacy.analytics();});
+ window.addEventListener('fuel:privacy',()=>{toggle.checked=window.FuelPrivacy.analytics();basic.checked=window.FuelPrivacy.basic();});
 })();

@@ -54,13 +54,19 @@ def consent_value(analytics):
     return base64.urlsafe_b64encode(raw).decode().rstrip('=')
 
 
-def analytics_allowed(request):
+def analytics_preference(request):
     try:
         value = request.cookies.get(CONSENT_COOKIE, '')
         if len(value) > 256:
-            return False
+            return None
         data = json.loads(base64.urlsafe_b64decode(value + '=' * (-len(value)%4)))
         age = time.time() - data['at']
-        return data['v'] == 1 and data['analytics'] is True and 0 <= age <= CONSENT_SECONDS
-    except (ValueError, TypeError, KeyError):
-        return False
+        if data['v'] == 1 and type(data['analytics']) is bool and 0 <= age <= CONSENT_SECONDS:
+            return data['analytics']
+        return None
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def analytics_allowed(request):
+    return analytics_preference(request) is True

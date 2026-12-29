@@ -89,12 +89,15 @@ def account_status(request:Request,response:Response,db:Session=Depends(get_db))
 class PrivacyInput(BaseModel):
     model_config=ConfigDict(extra='forbid')
     analytics:bool
+    basic:bool|None=None
 
 
 @router.post('/privacy/preferences')
 def privacy_preferences(data:PrivacyInput,request:Request,response:Response):
     same_origin(request);private(response)
     cookie(response,CONSENT_COOKIE,consent_value(data.analytics),CONSENT_SECONDS,httponly=False)
+    if data.basic is not None:
+        cookie(response,'fuellytics_audience_basic','on' if data.basic else 'off',CONSENT_SECONDS,httponly=False)
     return dict(analytics=data.analytics)
 
 

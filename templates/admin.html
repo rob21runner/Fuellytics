@@ -74,7 +74,7 @@
       </div>
     </section>
     <section class="admin-section" id="audience" aria-labelledby="audienceHeading">
-      <div class="section-title"><div><h2 id="audienceHeading">Audience</h2><p>Pages servies par le serveur et statistiques détaillées avec consentement.</p></div></div>
+      <div class="section-title"><div><h2 id="audienceHeading">Audience</h2><p>Fréquentation quotidienne estimée, pages servies et statistiques détaillées avec consentement.</p></div></div>
       <div class="card period-controls" aria-label="Période d’analyse">
         <div class="range-buttons" role="group" aria-label="Durée">
           <button type="button" data-range="7" aria-pressed="true">7 jours</button><button type="button" data-range="30" aria-pressed="false">30 jours</button><button type="button" data-range="90" aria-pressed="false">90 jours</button><button type="button" data-range="365" aria-pressed="false">1 an</button>
@@ -86,6 +86,7 @@
         </div>
       </div>
       <article class="card delivery-card" id="deliveryCard" aria-busy="true">
+        <div class="delivery-head"><div><h3>Visiteurs quotidiens estimés</h3><p class="muted">Une estimation par navigateur et par jour, sans identifiant individuel. Le total additionne les journées, pas des visiteurs uniques sur toute la période.</p></div><strong id="dailyBrowsersTotal" class="loading-value">-</strong></div><div id="dailyBrowsersGraph" class="delivery-graph" aria-label="Navigateurs estimés par jour"></div><p id="dailyBrowsersStatus" class="muted" role="status">Chargement.</p>
         <div class="delivery-head"><div><h3>Pages publiques servies</h3><p class="muted">Comptage serveur global sans identifiant ni traceur. Inclut les rechargements et robots, pas des visiteurs uniques.</p></div><strong id="deliveryTotal" class="loading-value">—</strong></div>
         <div class="delivery-grid"><div><small>Carte</small><strong id="deliveryMap">—</strong></div><div><small>Stats</small><strong id="deliveryOverview">—</strong></div><div><small>À propos</small><strong id="deliveryAbout">—</strong></div><div><small>Prix par ville</small><strong id="deliveryCity">—</strong></div></div>
         <div id="deliveryGraph" class="delivery-graph" aria-label="Nombre de pages servies par jour"></div>
@@ -101,7 +102,7 @@
         </div>
         <div class="audience-grid">
           <article class="card chart-card" id="chartUsersBox">
-            <div class="card-header"><div><h3>Évolution des visiteurs</h3><p class="muted">Par jour · Europe/Paris</p></div></div>
+            <div class="card-header"><div><h3>Évolution des visiteurs consentants</h3><p class="muted">Par jour · Europe/Paris</p></div></div>
             <div class="chart-key"><span><i class="legend-swatch total"></i>Total</span><span><i class="legend-swatch new"></i>Nouveaux</span><span><i class="legend-swatch returning"></i>Déjà connus</span></div>
             <div id="chartUsers" class="chart-area" aria-label="Courbe des visiteurs"></div>
             <details class="chart-details"><summary>Consulter les chiffres du graphique</summary><div class="table-wrap"><table id="chartData"><thead><tr><th>Date</th><th>Total</th><th>Nouveaux</th><th>Connus</th></tr></thead><tbody></tbody></table></div></details>
@@ -160,7 +161,7 @@
 </div>
 <script src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
 <script src="/static/js/admin-product.js?v=3"></script>
-<script src="/static/js/admin.js?v=5"></script>
+<script src="/static/js/admin.js?v=6"></script>
 <script src="/static/js/admin-setup.js?v=2"></script>
 </body>
 </html>
