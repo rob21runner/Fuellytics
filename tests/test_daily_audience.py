@@ -58,6 +58,11 @@ def test_default_browser_estimate_no_identifiers_and_separate_refusal(database, 
         assert [(r.day.isoformat(),r.page,r.count) for r in rows] == [(day,"daily_browser",3)]
         assert db.scalars(select(Interaction)).all() == []
     assert client.get(path).status_code == 401
+    monkeypatch.setenv("DAILY_BROWSER_COUNTS", "false")
+    other.cookies.clear()
+    assert other.post(endpoint, headers=ORIGIN).status_code == 204
+    assert other.cookies.get(DAY_COOKIE) is None
+    assert other.get(path,auth=ADMIN).json()["daily_browsers"]["enabled"] is False
     monkeypatch.setenv("PAGE_DELIVERY_COUNTS", "false")
     other.cookies.clear()
     assert other.post(endpoint, headers=ORIGIN).status_code == 204

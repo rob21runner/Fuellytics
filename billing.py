@@ -24,6 +24,9 @@ from models import UserAccount, Entitlement, Device, Purchase, MagicLink, Paymen
 from monetization import DEVICE_COOKIE, public_url, settings
 
 
+CHECKOUT_SESSION_SECONDS = 45 * 60
+CHECKOUT_PROOF_SECONDS = 60 * 60
+
 def now():
     return datetime.now(timezone.utc)
 
@@ -171,7 +174,12 @@ def stripe_checkout(order,return_origin=None):
     configured=urlsplit(base)
     local_origins={f'{configured.scheme}://{host}:{configured.port or 80}' for host in ('127.0.0.1','localhost')}
     if configured.hostname in ('127.0.0.1','localhost') and return_origin in local_origins:base=return_origin
-    data={'mode':'payment','payment_method_types[0]':'card','locale':'fr',
+    # Derive expiry from the immutable order creation time, so Stripe retries
+    # use identical idempotency parameters. The browser proof outlives it.
+    expires_at = int(utc(order.created_at).timestamp()) + CHECKOUT_SESSION_SECONDS
+    if int(now().timestamp()) >= expires_at:
+        raise HTTPException(409, 'Session de paiement expirée. Si vous avez payé, contactez le support sans repayer.')
+    data={'expires_at':expires_at,'mode':'payment','payment_method_types[0]':'card','locale':'fr',
           'adaptive_pricing[enabled]':'false','automatic_tax[enabled]':'false',
           'line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':'200',
           'line_items[0][price_data][product_data][name]':'Fuellytics Sans Pub',

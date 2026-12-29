@@ -1,6 +1,10 @@
 (function(){
     const query=new URLSearchParams(location.search),hash=new URLSearchParams(location.hash.slice(1));
     let magic=hash.get('magic'),session=query.get('session_id'),requestKey=crypto.randomUUID();
+    const pendingKey='fuellytics_pending_checkout';
+    try{if(!session)session=sessionStorage.getItem(pendingKey);else if(/^cs_[A-Za-z0-9_]+$/.test(session))sessionStorage.setItem(pendingKey,session);}catch{}
+    if(session&&!/^cs_[A-Za-z0-9_]+$/.test(session))session=null;
+    function clearPending(){session=null;try{sessionStorage.removeItem(pendingKey);}catch{}}
     let paymentMode=null;
     history.replaceState(null,'','/account');
     const $=id=>document.getElementById(id);
@@ -21,7 +25,7 @@
         $('accessBadge').textContent=state.ad_free?'Sans Pub actif':'Version gratuite';$('accessBadge').dataset.active=String(state.ad_free);
         $('supportIdentity').hidden=!state.account?.support_reference;
         $('supportId').textContent=state.account?.support_reference||'';
-        $('buyAdFree').hidden=state.ad_free;$('buyAdFree').disabled=!state.checkout_ready;
+        $('buyAdFree').hidden=state.ad_free||Boolean(session);$('buyAdFree').disabled=!state.checkout_ready||Boolean(session);
         $('paymentMode').hidden=state.payment_mode!=='test'||!state.checkout_ready;
         $('purchaseStatus').textContent=state.ad_free?'Sans publicité activé sur cet appareil.':state.checkout_ready?'Paiement sécurisé · achat unique, sans abonnement.':'L’achat n’est pas encore disponible.';
         $('sendRecovery').disabled=!state.recovery_ready;
@@ -43,7 +47,7 @@
         try{
             const response=await fetch('/billing/checkout',{method:'POST',headers:{'Idempotency-Key':requestKey}}),data=await response.json();
             if(!response.ok)throw new Error(data.detail||'Paiement indisponible.');
-            if(data.activation_session_id){session=data.activation_session_id;await confirmPayment();return;}
+            if(data.activation_session_id){session=data.activation_session_id;try{sessionStorage.setItem(pendingKey,session);}catch{}await confirmPayment();return;}
             const url=new URL(data.url);if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com')throw new Error('Adresse de paiement invalide.');
             if(paymentMode==='test'||paymentMode==='live')window.trackEvent?.('checkoutStart',{mode:paymentMode});
             location.assign(url.href);
@@ -58,7 +62,7 @@
     $('copyTicketId').onclick=async()=>{try{await navigator.clipboard.writeText($('ticketId').textContent);$('recoveryStatus').textContent='Référence copiée.';}catch{$('recoveryStatus').textContent='Copiez la référence affichée.';}};
     $('transferForm').onsubmit=async event=>{
         event.preventDefault();$('transferSubmit').disabled=true;
-        try{await api('/account/transfer',{code:$('transferCode').value.trim()});$('transferCode').value='';$('transferStatus').textContent='Sans Pub réactivé.';await load();}
+        try{await api('/account/transfer',{code:$('transferCode').value.trim()});clearPending();$('transferCode').value='';$('transferStatus').textContent='Sans Pub réactivé.';await load();}
         catch(e){$('transferStatus').textContent=e.message;}finally{$('transferSubmit').disabled=false;}
     };
     async function activate(replace){
@@ -77,13 +81,17 @@
     $('activateMagic').onclick=()=>activate();
     if(magic)$('magicActivation').hidden=false;
     async function confirmPayment(){
-        for(let attempt=0;attempt<15;attempt++){
-            const result=await api('/billing/activate',{session_id:session});
-            if(!result.pending){session=null;await load();return;}
-            $('purchaseStatus').textContent='Confirmation du paiement en cours…';
-            await new Promise(resolve=>setTimeout(resolve,1000));
-        }
-        $('purchaseStatus').textContent='La confirmation prend plus de temps. Conservez votre reçu Stripe et contactez le support si nécessaire.';
+        $('buyAdFree').hidden=true;$('buyAdFree').disabled=true;
+        const message='Si vous avez été débité, ne payez pas une seconde fois. Conservez votre preuve de paiement et ouvrez un ticket ci-dessous, même sans référence d’achat.';
+        try{
+            for(let attempt=0;attempt<15;attempt++){
+                const result=await api('/billing/activate',{session_id:session});
+                if(!result.pending){clearPending();await load();return;}
+                $('purchaseStatus').textContent='Confirmation du paiement en cours.';
+                await new Promise(resolve=>setTimeout(resolve,1000));
+            }
+            $('purchaseStatus').textContent='La confirmation prend plus de temps. '+message;
+        }catch(e){$('purchaseStatus').textContent=e.message+' '+message;}
     }
-    load().then(()=>session?confirmPayment():null).catch(e=>{$('purchaseStatus').textContent=e.message;});
+    load().then(()=>session?confirmPayment():null).catch(e=>{$('purchaseStatus').textContent=session?'Activation indisponible. Si vous avez payé, ne payez pas à nouveau ; ouvrez un ticket avec votre adresse de paiement.':e.message;});
 })();

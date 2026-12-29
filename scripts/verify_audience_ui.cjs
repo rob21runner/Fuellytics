@@ -46,5 +46,25 @@ const origin=process.argv[2];
    console.log(width,colorScheme,'anonymous counts, opt-in and layout passed');
    await context.close();
   }
+  const context=await browser.newContext({viewport:{width:402,height:874}});
+  await context.route('**/*',async route=>{
+   if(!route.request().url().startsWith(origin))return route.abort();
+   if(new URL(route.request().url()).pathname==='/monetization/status'){
+    const response=await route.fetch(),data=await response.json();
+    return route.fulfill({response,json:{...data,checkout_ready:true}});
+   }
+   return route.continue();
+  });
+  const page=await context.newPage();
+  await page.goto(origin+'/account?checkout=success&session_id=cs_test_delayed_fixture');
+  await page.waitForFunction(()=>document.querySelector('#purchaseStatus').textContent.includes('ne payez pas'));
+  assert.equal(await page.locator('#buyAdFree').isVisible(),false);
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('#purchaseStatus').textContent.includes('ne payez pas'));
+  assert.equal(await page.locator('#buyAdFree').isVisible(),false);
+  assert.equal(await page.locator('#recoveryForm').isVisible(),true);
+  assert.equal(new URL(page.url()).search,'');
+  await context.close();
+  console.log('Missing-proof return and reload: support available, no repeat purchase button');
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exit(1);})

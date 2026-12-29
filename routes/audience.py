@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from audience_counts import summarize, usable, record, DAILY_BROWSER
+from audience_counts import summarize, usable, record, DAILY_BROWSER, browser_enabled
 from product_metrics import PARIS
 from monetization import analytics_preference
 from db import get_db
@@ -31,7 +31,7 @@ def daily_audience(request: Request, response: Response, db: Session = Depends(g
     same_origin(request)
     private(response)
     bind = db.get_bind()
-    if not basic_allowed(request) or not usable(bind):
+    if not basic_allowed(request) or not usable(bind) or not browser_enabled():
         return
     now = datetime.now(PARIS)
     marker = now.date().isoformat()

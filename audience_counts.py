@@ -34,6 +34,10 @@ def usable(bind):
     return enabled() and (bind.dialect.name == 'postgresql' or os.getenv('PAGE_DELIVERY_COUNTS') == 'true')
 
 
+def browser_enabled():
+    return enabled() and os.getenv('DAILY_BROWSER_COUNTS','true').lower() == 'true'
+
+
 def record(bind, page, day):
     if page not in (*PAGES, DAILY_BROWSER):
         return False
@@ -66,6 +70,6 @@ def summarize(db, first, last):
     return {"enabled": enabled(), "available_since": available_since.isoformat() if available_since else None,
             "total": sum(counts.values()), "pages": {page: counts.get(page,0) for page in PAGES},
             "daily": [{"day": day.isoformat(), "count": n} for day,n in series],
-            "daily_browsers": {"available_since": browsers_since.isoformat() if browsers_since else None,
+            "daily_browsers": {"enabled": browser_enabled(), "available_since": browsers_since.isoformat() if browsers_since else None,
                 "total": sum(n for _,n in browser_rows),
                 "daily": [{"day": day.isoformat(), "count": n} for day,n in browser_rows]}}

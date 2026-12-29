@@ -129,7 +129,7 @@ def start_checkout(request:Request,request_key:str=Header(alias='Idempotency-Key
     if order.browser_hash!=browser_hash or order.livemode!=settings()['livemode']:raise HTTPException(403,'Cette demande appartient à un autre navigateur.')
     if order.status=='paid':
         response=JSONResponse(dict(activation_session_id=order.stripe_session_id))
-        cookie(response,CHECKOUT_COOKIE,raw,3600);private(response);return response
+        cookie(response,CHECKOUT_COOKIE,raw,billing.CHECKOUT_PROOF_SECONDS);private(response);return response
     if order.status!='pending':raise HTTPException(409,'Cette demande de paiement a déjà été traitée.')
     try:
         checkout=billing.stripe_checkout(order,request.headers.get('origin'))
@@ -140,7 +140,7 @@ def start_checkout(request:Request,request_key:str=Header(alias='Idempotency-Key
         response=JSONResponse(dict(url=checkout['url']))
     except HTTPException as exc:
         db.rollback();response=JSONResponse(dict(detail=exc.detail),status_code=exc.status_code)
-    cookie(response,CHECKOUT_COOKIE,raw,3600);private(response)
+    cookie(response,CHECKOUT_COOKIE,raw,billing.CHECKOUT_PROOF_SECONDS);private(response)
     return response
 
 

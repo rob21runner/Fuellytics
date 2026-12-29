@@ -103,6 +103,9 @@ def test_checkout_uses_fixed_price_origin_and_idempotency(database,monkeypatch):
     assert 'HttpOnly' in response.headers['set-cookie'] and 'SameSite=lax' in response.headers['set-cookie']
     assert client.post('/billing/checkout',headers={'Idempotency-Key':key}).status_code==200
     assert calls[0]['headers']['Idempotency-Key']==calls[1]['headers']['Idempotency-Key']
+    assert calls[0]['data']['expires_at']==calls[1]['data']['expires_at']
+    assert 1800 <= calls[0]['data']['expires_at']-int(billing.now().timestamp()) <= 2700
+    assert 'Max-Age=3600' in response.headers['set-cookie']
     attacker=client_for(database)
     assert attacker.post('/billing/checkout',headers={'Idempotency-Key':key}).status_code==403
     with Session(database) as db:assert db.scalar(select(func.count()).select_from(Purchase))==1
@@ -117,9 +120,9 @@ def test_payment_email_normalization_supports_international_domains():
 def test_loopback_checkout_returns_to_the_same_cookie_host(monkeypatch):
     monkeypatch.setenv('PUBLIC_BASE_URL','http://127.0.0.1:8010')
     calls=[];fake_stripe(monkeypatch,calls)
-    billing.stripe_checkout(SimpleNamespace(id=str(uuid4())),'http://localhost:8010')
+    billing.stripe_checkout(SimpleNamespace(id=str(uuid4()),created_at=billing.now()),'http://localhost:8010')
     assert calls[0]['data']['success_url'].startswith('http://localhost:8010/account')
-    billing.stripe_checkout(SimpleNamespace(id=str(uuid4())),'https://evil.example')
+    billing.stripe_checkout(SimpleNamespace(id=str(uuid4()),created_at=billing.now()),'https://evil.example')
     assert calls[1]['data']['success_url'].startswith('http://127.0.0.1:8010/account')
 
 
@@ -433,3 +436,24 @@ def test_live_checkout_ready_without_smtp(monkeypatch):
     monkeypatch.setenv('LIVE_PAYMENTS_ENABLED','true')
     from monetization import settings
     assert settings()['ready']
+
+
+def test_checkout_expired_order_does_not_create_new_session(database,monkeypatch):
+    client=client_for(database);calls=[];fake_stripe(monkeypatch,calls)
+    key=str(uuid4());assert client.post('/billing/checkout',headers={'Idempotency-Key':key}).status_code==200
+    before=billing.now()
+    monkeypatch.setattr(billing,'now',lambda:before+timedelta(minutes=46))
+    assert client.post('/billing/checkout',headers={'Idempotency-Key':key}).status_code==409
+    assert len(calls)==1
+    with Session(database) as db:assert db.scalar(select(func.count()).select_from(Purchase))==1
+
+
+def test_delayed_paid_return_keeps_original_proof(database,monkeypatch):
+    client=client_for(database)
+    order=start(client,database,monkeypatch)
+    first=billing.now()
+    monkeypatch.setattr(billing,'now',lambda:first+timedelta(minutes=50))
+    assert deliver(client,event_for(order)).status_code==200
+    other=client_for(database)
+    assert other.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==403
+    assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==200

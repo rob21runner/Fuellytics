@@ -274,7 +274,7 @@ async function loadDeliveries(params, signal) {
         set('deliveryTotal',display(d.total));
         const visitors=d.daily_browsers;
         set('dailyBrowsersTotal',visitors?.available_since?display(visitors.total):'–');
-        set('dailyBrowsersStatus',visitors?.available_since?'Mesure disponible depuis le '+visitors.available_since+'.':'Pas encore de données de fréquentation quotidienne.');
+        set('dailyBrowsersStatus',visitors?.enabled===false?'Comptage des navigateurs désactivé sur le serveur.':visitors?.available_since?'Mesure disponible depuis le '+visitors.available_since+'.':'Pas encore de données de fréquentation quotidienne.');
         const dailyBrowserGraph=$('dailyBrowsersGraph');dailyBrowserGraph.replaceChildren();
         const browserDays=new Map((visitors?.daily||[]).map(x=>[x.day,x.count]));
         const browserMax=Math.max(1,...browserDays.values());
