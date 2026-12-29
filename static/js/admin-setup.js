@@ -5,8 +5,8 @@
  const money=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
  const date=value=>value?new Date(value.endsWith('Z')||/[+-]\d{2}:\d{2}$/.test(value)?value:value+'Z').toLocaleString('fr-FR'):'Aucun événement';
  const set=(id,value)=>{$(id).textContent=value;};
- const checks=[['app_secret','APP_SECRET · clé interne ≥ 32 caractères'],['stripe_key','STRIPE_SECRET_KEY · clé du mode choisi'],['webhook_secret','STRIPE_WEBHOOK_SECRET · signature du webhook'],['smtp','SMTP_HOST + MAIL_FROM · relais de restauration'],['https','PUBLIC_BASE_URL · HTTPS'],['live_enabled','LIVE_PAYMENTS_ENABLED · activation réelle']];
- const api=async(path)=>{const response=await fetch(path,{cache:'no-store'});if(!response.ok)throw new Error(response.status===404?'Référence introuvable.':'Données momentanément indisponibles.');return response.json();};
+ const checks=[['app_secret','APP_SECRET · clé interne ≥ 32 caractères'],['stripe_key','STRIPE_SECRET_KEY · clé du mode choisi'],['webhook_secret','STRIPE_WEBHOOK_SECRET · signature du webhook'],['https','PUBLIC_BASE_URL · HTTPS'],['live_enabled','LIVE_PAYMENTS_ENABLED · activation réelle']];
+ const api=async(path,body)=>{const response=await fetch(path,{cache:'no-store',method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const d=await response.json();if(!response.ok)throw new Error(typeof d.detail==='string'?d.detail:'Données momentanément indisponibles.');return d;};
  let pending=false;
  async function load(){
    if(pending)return;pending=true;$('setupRefresh').disabled=true;$('setupData').setAttribute('aria-busy','true');
@@ -26,10 +26,10 @@
      set('setupEntitlements',number.format(d.purchases.active));set('setupDevices',number.format(d.purchases.devices));
      set('setupPending',number.format(d.purchases.pending));set('setupEvent',date(d.purchases.last_event));
      set('setupEvents',number.format(d.audience.events));set('setupFirst',date(d.audience.first));set('setupLast',date(d.audience.last));
-     set('setupAudienceNote',d.audience.events?'Ces données ne mesurent que les événements enregistrés, pas tous les visiteurs.':'Aucun événement V2 enregistré. La mesure est facultative, dans Paramètres > Confidentialité.');
+     set('setupAudienceNote',d.audience.events?'Ces données ne mesurent que les événements enregistrés, pas tous les visiteurs.':'Aucun événement détaillé consenti en V2. Cela ne signifie pas zéro visite (voir les pages publiques servies).');
      const old=d.audience.legacy;
      set('legacySummary',old?number.format(old.events)+' événements · '+number.format(old.visitors)+' identifiants visiteurs · '+number.format(old.pageviews)+' pages vues · '+number.format(old.station_clicks)+' clics station · '+old.first_day+' au '+old.last_day+'.':'Résumé historique non importé. La V1 et sa base restent séparées.');
-     set('setupStatus','Configuration lue sur le serveur. L’envoi SMTP et les paiements doivent encore être testés de bout en bout.');
+     set('setupStatus','Configuration lue sur le serveur. Testez le paiement et un transfert assisté de bout en bout.');
    }catch(e){set('setupStatus',e.message+' Réessayez.');}
    finally{pending=false;$('setupRefresh').disabled=false;$('setupData').setAttribute('aria-busy','false');}
  }
@@ -42,10 +42,80 @@
      const ref=$('supportReference').value.trim(),d=await api('/api/admin/setup/customer/'+encodeURIComponent(ref));
      const states={paid:'Payé',pending:'En attente',refunded:'Remboursé'};
      const result=$('supportResult');result.replaceChildren();
-     const label=document.createElement('p');label.textContent=d.email_hint+' · '+(d.ad_free?'Sans Pub actif':'Sans Pub inactif')+' · '+d.devices+'/3 appareils · '+(d.purchase_mode==='live'?'Production':'Test');result.append(label);
+     const label=document.createElement('p');label.textContent=d.email_hint+' · '+(d.ad_free?'Sans Pub actif':'Sans Pub inactif')+' · '+d.devices+'/'+d.device_limit+' appareils · '+(d.purchase_mode==='live'?'Production':'Test');result.append(label);
      for(const purchase of d.purchases){const p=document.createElement('p');p.textContent=purchase.reference+' · '+(states[purchase.status]||purchase.status)+' · '+date(purchase.paid_at);result.append(p);}
    }catch(e){set('supportResult',e.message);}
    finally{button.disabled=false;}
  };
+
+ function element(tag,text,className){
+   const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el;
+ }
+ function choice(name,value,label){
+   const node=element('label'),input=element('input');input.type='radio';input.name=name;input.value=value;node.append(input,document.createTextNode(' '+label));return node;
+ }
+ const statusLabel={pending:'À examiner',issued:'Code émis',used:'Résolu',superseded:'Remplacé',closed:'Fermé'};
+ let ticketsLoading=false;
+ async function loadTickets(){
+   if(ticketsLoading)return;ticketsLoading=true;$('ticketRefresh').disabled=true;
+   try{
+     const d=await api('/api/admin/setup/tickets');const list=$('ticketList');list.replaceChildren();
+     if(!d.tickets.length){list.append(element('p','Aucun ticket.','muted'));return;}
+     for(const ticket of d.tickets){
+       const card=element('section',undefined,'ticket-card'),heading=element('strong',statusLabel[ticket.status]||ticket.status);
+       const meta=element('p',ticket.email+' · '+date(ticket.created_at),'muted');
+       const ref=element('code',ticket.id,'ticket-reference');
+       card.append(heading,meta,ref,element('p','Référence fournie : '+(ticket.reference||'Non renseignée'),'muted'));
+       if(ticket.details)card.append(element('p',ticket.details,'muted'));
+       if(['pending','issued'].includes(ticket.status)){
+         const form=element('form',undefined,'ticket-fields'),listPurchases=element('fieldset');
+         listPurchases.append(element('legend','Achat vérifié'));
+         const selection=element('div');
+         if(!ticket.purchases.length)selection.append(element('p','Aucun achat correspondant à l’adresse et à la référence. Vérifiez le dossier avant de fermer.','muted'));
+         for(const p of ticket.purchases){
+           const label=choice('purchase-'+ticket.id,p.reference,p.reference+' · '+date(p.paid_at)+(p.single_device?' · 1 appareil':' · historique'));
+           selection.append(label);
+         }
+         listPurchases.append(selection);
+         const evidence=element('fieldset');evidence.append(element('legend','Preuve vérifiée manuellement'),
+           choice('evidence-'+ticket.id,'verified_receipt','Reçu Stripe vérifié'),choice('evidence-'+ticket.id,'verified_email','Maîtrise de l’adresse de paiement vérifiée'));
+         const verify=element('label'),box=element('input');box.type='checkbox';verify.append(box,document.createTextNode(' Je confirme avoir vérifié l’identité et le paiement. Le UUID et l’adresse seuls ne suffisent pas.'));
+         const legacy=element('fieldset');legacy.hidden=true;legacy.append(element('legend','Appareil historique à remplacer'));
+         selection.onchange=()=>{
+           const p=ticket.purchases.find(p=>p.reference===form.querySelector('input[name="purchase-'+ticket.id+'"]:checked')?.value);
+           legacy.replaceChildren(element('legend','Appareil historique à remplacer'));legacy.hidden=!p||p.single_device;
+           if(p&&!p.single_device)for(const d of p.devices)legacy.append(choice('legacy-'+ticket.id,d.id,d.label+' · '+date(d.last_seen_at)));
+         };
+         const actions=element('div',undefined,'ticket-actions'),issue=element('button',ticket.status==='issued'?'Réémettre un code':'Émettre un code','button primary-button');
+         issue.type='submit';issue.disabled=!ticket.purchases.length;
+         const close=element('button','Fermer le ticket','button');close.type='button';
+         const output=element('p',undefined,'ticket-code');output.hidden=true;
+         actions.append(issue,close);form.append(listPurchases,legacy,evidence,verify,actions,output);card.append(form);
+         form.onsubmit=async e=>{
+           e.preventDefault();const p=form.querySelector('input[name="purchase-'+ticket.id+'"]:checked');
+           const proof=form.querySelector('input[name="evidence-'+ticket.id+'"]:checked');
+           if(!p||!proof||!box.checked){set('ticketStatus','Sélectionnez un achat et confirmez la preuve vérifiée.');return;}
+           if(!confirm('Émettre un code personnel valable 24 h ? Un ancien code pour cet achat sera invalidé.'))return;
+           issue.disabled=true;
+           try{
+             const legacyDevice=form.querySelector('input[name="legacy-'+ticket.id+'"]:checked')?.value;
+             const d=await api('/api/admin/setup/tickets/'+ticket.id+'/issue',{purchase_id:p.value,evidence:proof.value,confirmed:true,legacy_device_id:legacyDevice||null});
+             const code=element('code',d.code),copy=element('button','Copier','button');copy.type='button';
+             copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.textContent);set('ticketStatus','Code copié.');}catch{set('ticketStatus','Copiez le code affiché.');}};
+             output.replaceChildren(element('strong','À communiquer au client vérifié (24 h)'),code,copy);output.hidden=false;
+             heading.textContent='Code émis';issue.textContent='Réémettre un code';set('ticketStatus','Code créé. Communiquez-le manuellement au client, il ne sera plus affiché après actualisation.');
+           }catch(e){set('ticketStatus',e.message);}finally{issue.disabled=false;}
+         };
+         close.onclick=async()=>{
+           if(!confirm('Fermer ce ticket et invalider son code éventuel ?'))return;
+           close.disabled=true;try{await api('/api/admin/setup/tickets/'+ticket.id+'/close',{});await loadTickets();}catch(e){set('ticketStatus',e.message);close.disabled=false;}
+         };
+       }
+       list.append(card);
+     }
+   }catch(e){set('ticketStatus',e.message);}finally{ticketsLoading=false;$('ticketRefresh').disabled=false;}
+ }
+ $('ticketRefresh').onclick=loadTickets;
+ loadTickets();
  load();
 })();

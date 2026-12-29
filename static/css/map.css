@@ -488,3 +488,7 @@
 .map-page #showSettings{display:inline-flex;align-items:center;text-decoration:none}
 .map-page #showSettings:hover{color:var(--map-accent)}
 @media(max-width:640px){.map-page #showSettings{display:flex}}
+
+/* The expanded mobile sheet must own its entire surface. The detached GPS
+   control otherwise intercepts the close button at the sheet's top edge. */
+@media(max-width:640px){.map-page #historyBox.expanded{z-index:1110}}

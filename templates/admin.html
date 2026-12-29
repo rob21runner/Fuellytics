@@ -10,8 +10,8 @@
   <link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/leaflet.css">
   <link rel="stylesheet" href="/static/css/finalization.css?v=1">
   <link rel="stylesheet" href="/static/css/fuel-ui.css?v=1">
-  <link rel="stylesheet" href="/static/css/admin.css?v=4">
-  <link rel="stylesheet" href="/static/css/admin-setup.css?v=1">
+  <link rel="stylesheet" href="/static/css/admin.css?v=5">
+  <link rel="stylesheet" href="/static/css/admin-setup.css?v=2">
 </head>
 <body class="fuel-ui admin-page">
 <a class="skip-link" href="#adminMain">Aller au contenu</a>
@@ -74,7 +74,7 @@
       </div>
     </section>
     <section class="admin-section" id="audience" aria-labelledby="audienceHeading">
-      <div class="section-title"><div><h2 id="audienceHeading">Audience</h2><p>Mesure facultative. Ce ne sont pas les chiffres de fréquentation totale.</p></div></div>
+      <div class="section-title"><div><h2 id="audienceHeading">Audience</h2><p>Pages servies par le serveur et statistiques détaillées avec consentement.</p></div></div>
       <div class="card period-controls" aria-label="Période d’analyse">
         <div class="range-buttons" role="group" aria-label="Durée">
           <button type="button" data-range="7" aria-pressed="true">7 jours</button><button type="button" data-range="30" aria-pressed="false">30 jours</button><button type="button" data-range="90" aria-pressed="false">90 jours</button><button type="button" data-range="365" aria-pressed="false">1 an</button>
@@ -85,11 +85,17 @@
           <button id="nextPeriod" class="icon-button" type="button" aria-label="Période suivante">›</button>
         </div>
       </div>
+      <article class="card delivery-card" id="deliveryCard" aria-busy="true">
+        <div class="delivery-head"><div><h3>Pages publiques servies</h3><p class="muted">Comptage serveur global sans identifiant ni traceur. Inclut les rechargements et robots, pas des visiteurs uniques.</p></div><strong id="deliveryTotal" class="loading-value">—</strong></div>
+        <div class="delivery-grid"><div><small>Carte</small><strong id="deliveryMap">—</strong></div><div><small>Stats</small><strong id="deliveryOverview">—</strong></div><div><small>À propos</small><strong id="deliveryAbout">—</strong></div><div><small>Prix par ville</small><strong id="deliveryCity">—</strong></div></div>
+        <div id="deliveryGraph" class="delivery-graph" aria-label="Nombre de pages servies par jour"></div>
+        <p id="deliveryStatus" class="muted" role="status">Chargement…</p>
+      </article>
       <div id="audienceError" class="error-banner" role="status" hidden>Les statistiques d’audience sont indisponibles. <button type="button" id="audienceRetry">Réessayer</button></div>
       <div id="audienceBody" aria-busy="true">
         <div id="summaryBox">
-          <article class="card kpi"><span>Visiteurs uniques</span><strong id="stat-unique-users" class="loading-value">—</strong><small>Visiteurs mesurés</small></article>
-          <article class="card kpi"><span>Nouveaux visiteurs</span><strong id="stat-new-users" class="loading-value">—</strong><small>Première visite identifiée</small></article>
+          <article class="card kpi"><span>Visiteurs uniques consentants</span><strong id="stat-unique-users" class="loading-value">—</strong><small>Visiteurs mesurés</small></article>
+          <article class="card kpi"><span>Nouveaux visiteurs consentants</span><strong id="stat-new-users" class="loading-value">—</strong><small>Première visite identifiée</small></article>
           <article class="card kpi"><span>Pages / visiteur</span><strong id="stat-avg-visits" class="loading-value">—</strong><small>Par visiteur avec pages vues</small></article>
           <article class="card kpi"><span>Stations consultées</span><strong id="stat-station-views" class="loading-value">—</strong><small>Événements historiques</small></article>
         </div>
@@ -128,24 +134,24 @@
       <p class="muted" id="setupStatus" role="status">Chargement…</p>
       <div id="setupData" class="setup-grid" aria-busy="true">
         <article class="card"><h3>Sans Pub · 2 € une fois</h3>
-          <dl class="detail-list"><div><dt>Mode</dt><dd id="setupMode">—</dd></div><div><dt>Stripe</dt><dd id="setupCheckout">—</dd></div><div><dt>Restauration e-mail</dt><dd id="setupRecovery">—</dd></div></dl>
+          <dl class="detail-list"><div><dt>Mode</dt><dd id="setupMode">—</dd></div><div><dt>Stripe</dt><dd id="setupCheckout">—</dd></div><div><dt>Assistance manuelle</dt><dd id="setupRecovery">—</dd></div></dl>
           <ul id="setupChecks" class="setup-checks"></ul>
           <p class="muted">Les valeurs sensibles restent dans les variables d’environnement de RobCore.</p>
           <ol class="setup-guide"><li>Dans le <a href="https://dashboard.stripe.com/test/dashboard" target="_blank" rel="noopener noreferrer">Dashboard Stripe (test)</a>, récupérez votre clé secrète de test.</li><li>Dans Workbench → Webhooks, créez un endpoint avec cette adresse :</li></ol>
           <div class="setup-url"><code id="setupWebhook">—</code><button class="button" id="copyWebhook" type="button">Copier</button></div>
           <p class="muted">Événements : checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded.</p>
-          <ol class="setup-guide" start="3"><li>Enregistrez la clé et le secret de signature dans <a href="https://robcore.robcorp.net" target="_blank" rel="noopener noreferrer">RobCore</a> → Fuellytics V2 → Variables. Configurez le relais SMTP.</li><li>Redémarrez la V2, testez un paiement et sa restauration sur un second appareil. Ne passez en production qu’après validation.</li></ol>
+          <ol class="setup-guide" start="3"><li>Enregistrez la clé et le secret de signature dans <a href="https://robcore.robcorp.net" target="_blank" rel="noopener noreferrer">RobCore</a> → Fuellytics V2 → Variables. Aucun relais SMTP requis pour les nouveaux achats.</li><li>Redémarrez la V2, testez un paiement et un transfert assisté vers un second appareil. Ne passez en production qu’après validation.</li></ol>
         </article>
         <article class="card"><h3>Recettes et droits</h3><p class="muted">Totaux depuis le démarrage, uniquement dans le mode Stripe sélectionné. Montants bruts hors frais, taxes et remboursements partiels.</p>
           <dl class="detail-list"><div><dt>Achats payés non intégralement remboursés</dt><dd id="setupPaid">—</dd></div><div><dt>Montant brut correspondant</dt><dd id="setupRevenue">—</dd></div><div><dt>Remboursements intégraux</dt><dd id="setupRefunded">—</dd></div><div><dt>Droits actifs</dt><dd id="setupEntitlements">—</dd></div><div><dt>Appareils actifs</dt><dd id="setupDevices">—</dd></div><div><dt>Demandes en attente</dt><dd id="setupPending">—</dd></div><div><dt>Dernier webhook reçu (tous modes)</dt><dd id="setupEvent">—</dd></div></dl>
           <a class="button" href="/admin/advertising">Gérer les publicités</a>
         </article>
-        <article class="card"><h3>Origine des statistiques</h3><p id="setupAudienceNote" class="muted"></p><dl class="detail-list"><div><dt>Événements en base V2</dt><dd id="setupEvents">—</dd></div><div><dt>Premier événement</dt><dd id="setupFirst">—</dd></div><div><dt>Dernier événement</dt><dd id="setupLast">—</dd></div></dl>
+        <article class="card"><h3>Origine des statistiques</h3><p id="setupAudienceNote" class="muted"></p><dl class="detail-list"><div><dt>Événements détaillés consentis en V2</dt><dd id="setupEvents">—</dd></div><div><dt>Premier événement</dt><dd id="setupFirst">—</dd></div><div><dt>Dernier événement</dt><dd id="setupLast">—</dd></div></dl>
           <h3>Historique V1 (distinct)</h3><p id="legacySummary" class="muted">Chargement…</p><p class="muted">Le résumé agrégé ne contient ni identifiant personnel, ni coordonnées GPS. Les visiteurs V1 et V2 ne sont jamais additionnés.</p>
         </article>
-        <article class="card"><h3>Assistance Sans Pub</h3><p class="muted">Demandez au client la référence de support affichée dans ses paramètres. Elle ne permet jamais d'activer un achat.</p>
+        <article class="card"><h3>Assistance Sans Pub</h3><p class="muted">Une référence d’achat permet de retrouver son dossier, pas de l’activer. Pour chaque ticket, vérifiez la preuve d’achat ou la maîtrise de l’adresse de paiement avant d’émettre un code personnel.</p>
           <form id="supportSearch"><label for="supportReference">Référence de support</label><input id="supportReference" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" required maxlength="36" autocomplete="off" spellcheck="false"><button class="button primary-button" id="supportSubmit" type="submit">Rechercher l’achat</button></form>
-          <div id="supportResult" class="muted" role="status"></div>
+          <div id="supportResult" class="muted" role="status"></div><hr><h4>Tickets d’assistance</h4><button type="button" id="ticketRefresh" class="button">Actualiser les tickets</button><div id="ticketList"></div><p id="ticketStatus" role="status" class="muted"></p>
         </article>
       </div>
     </section>
@@ -154,7 +160,7 @@
 </div>
 <script src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
 <script src="/static/js/admin-product.js?v=3"></script>
-<script src="/static/js/admin.js?v=4"></script>
-<script src="/static/js/admin-setup.js?v=1"></script>
+<script src="/static/js/admin.js?v=5"></script>
+<script src="/static/js/admin-setup.js?v=2"></script>
 </body>
 </html>

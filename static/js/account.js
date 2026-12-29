@@ -25,14 +25,14 @@
         $('paymentMode').hidden=state.payment_mode!=='test'||!state.checkout_ready;
         $('purchaseStatus').textContent=state.ad_free?'Sans publicité activé sur cet appareil.':state.checkout_ready?'Paiement sécurisé · achat unique, sans abonnement.':'L’achat n’est pas encore disponible.';
         $('sendRecovery').disabled=!state.recovery_ready;
-        if(!state.recovery_ready)$('recoveryStatus').textContent='La restauration par e-mail n’est pas encore disponible.';
+        if(!state.recovery_ready)$('recoveryStatus').textContent='L’assistance n’est pas encore configurée.';
         $('devicesSection').hidden=!state.account;$('devicesList').replaceChildren();
         if(state.account){
-            $('accountEmail').textContent=state.account.email;$('recoveryEmail').value=state.account.email;
-            $('verifyEmailNote').hidden=state.account.email_verified;
+            $('accountEmail').textContent='Achat associé à ce navigateur.'; $('recoveryEmail').value=state.account.email; $('recoveryReference').value=state.account.support_reference;
+            $('verifyEmailNote').hidden=!state.account.legacy;
             for(const device of state.account.devices){
                 const box=row(device,device.id===state.account.current_device_id),button=document.createElement('button');button.type='button';button.textContent='Révoquer';
-                button.onclick=async()=>{try{await api('/account/devices/'+encodeURIComponent(device.id)+'/revoke',{});await load();}catch(e){$('purchaseStatus').textContent=e.message;}};box.append(button);$('devicesList').append(box);
+                button.onclick=async()=>{if(!confirm('Désactiver Sans Pub sur cet appareil ? Une réactivation nécessitera l’assistance.'))return;try{await api('/account/devices/'+encodeURIComponent(device.id)+'/revoke',{});await load();}catch(e){$('purchaseStatus').textContent=e.message;}};box.append(button);$('devicesList').append(box);
             }
         }
         return state;
@@ -51,9 +51,15 @@
     };
     $('recoveryForm').onsubmit=async event=>{
         event.preventDefault();$('sendRecovery').disabled=true;
-        try{const result=await api('/account/recovery',{email:$('recoveryEmail').value});$('recoveryStatus').textContent=result.message;}
+        try{const reference=$('recoveryReference').value.trim();const result=await api('/account/support',{email:$('recoveryEmail').value,details:$('recoveryDetails').value,reference:reference||null});$('recoveryStatus').textContent=result.message;$('ticketId').textContent=result.ticket_reference;$('ticketIdentity').hidden=false;}
         catch(e){$('recoveryStatus').textContent=e.message;}
         finally{$('sendRecovery').disabled=false;}
+    };
+    $('copyTicketId').onclick=async()=>{try{await navigator.clipboard.writeText($('ticketId').textContent);$('recoveryStatus').textContent='Référence copiée.';}catch{$('recoveryStatus').textContent='Copiez la référence affichée.';}};
+    $('transferForm').onsubmit=async event=>{
+        event.preventDefault();$('transferSubmit').disabled=true;
+        try{await api('/account/transfer',{code:$('transferCode').value.trim()});$('transferCode').value='';$('transferStatus').textContent='Sans Pub réactivé.';await load();}
+        catch(e){$('transferStatus').textContent=e.message;}finally{$('transferSubmit').disabled=false;}
     };
     async function activate(replace){
         $('activateMagic').disabled=true;
@@ -77,7 +83,7 @@
             $('purchaseStatus').textContent='Confirmation du paiement en cours…';
             await new Promise(resolve=>setTimeout(resolve,1000));
         }
-        $('purchaseStatus').textContent='La confirmation prend plus de temps. Vous pourrez restaurer votre achat par e-mail.';
+        $('purchaseStatus').textContent='La confirmation prend plus de temps. Conservez votre reçu Stripe et contactez le support si nécessaire.';
     }
     load().then(()=>session?confirmPayment():null).catch(e=>{$('purchaseStatus').textContent=e.message;});
 })();

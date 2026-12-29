@@ -282,16 +282,16 @@ Record every import:
 
 #### `fuellytics.user_account`
 
-Use email identity only if/when needed for ad-free restoration:
+Store checkout email only for payment/support verification, not login:
 
 - `id UUID`
 - `email CITEXT UNIQUE`
 - `created_at`
 - `last_login_at`
 
-No password is required for MVP. Use emailed magic-link authentication.
+No password/account registration or automated email is required. The checkout creates a purchase UUID for support lookup only.
 
-#### `fuellytics.entitlement`
+#### `fuellytics.entitlement` (grandfathered purchases only)
 
 - `id UUID`
 - `user_id`
@@ -312,10 +312,13 @@ No password is required for MVP. Use emailed magic-link authentication.
 
 Rule for the €2 purchase:
 
-- one ad-free entitlement per purchaser,
-- maximum 3 active devices where `last_seen_at >= now() - interval '365 days'`,
-- allow the user to revoke a device,
-- never store a raw reusable device secret in the DB.
+- one paid purchase UUID = one active browser profile / installed PWA; do not identify hardware,
+- independent purchases can use the same checkout email; link Device to Purchase,
+- enforce uniqueness of the active device for each new purchase server-side,
+- existing paid rights retain previous terms (legacy entitlements are not new purchase rights),
+- allow the current device to be revoked; verified support issues a one-use, 24-hour transfer code that revokes the old device on redemption,
+- ticket and purchase UUID are references, never credentials; only the code grants transfer,
+- never store a raw reusable device secret or transfer code in the DB.
 
 ---
 
@@ -817,14 +820,14 @@ Preferred flow:
 
 1. User clicks `Retirer les pubs — 2 €`.
 2. Stripe Checkout.
-3. Email from checkout becomes the recovery identity.
-4. Successful webhook creates/updates `ad_free` entitlement.
-5. Current browser receives an HttpOnly device/session token.
-6. Other device uses emailed magic link to activate.
-7. Maximum 3 active devices over the rolling last 365 days.
-8. Account page allows revoking devices.
+3. Checkout email is stored for payment/support verification; purchase UUID is the public support reference.
+4. Successful webhook marks that exact purchase paid; other purchases using the same email are independent.
+5. Current browser receives an HttpOnly secret device token bound to the purchase.
+6. Only one active browser/PWA profile per new paid purchase.
+7. For lost cookies or device replacement, user submits a support ticket. Admin verifies ownership independently (receipt/payment email control), issues a private one-use 24-hour code, and redemption revokes the prior device atomically.
+8. No access can be recovered with a UUID or email alone. No automated emails required. Existing purchases retain their original terms.
 
-Why this instead of a shareable code:
+Why this instead of a permanent shareable code:
 
 - recoverable after lost browser data,
 - less likely to leak publicly,
@@ -972,7 +975,7 @@ Do not expose secrets or raw database errors publicly.
 - Least-privileged PostgreSQL runtime role.
 - Validate all query parameters.
 - Rate-limit sensitive/payment/auth endpoints.
-- Magic links: short expiry, one-time use.
+- Transfer codes: short expiry, one-time use, hashed at rest; legacy magic links same protections.
 - Hash device tokens at rest.
 - Stripe webhook signature validation.
 - Avoid storing user precise geolocation unless necessary.
@@ -1101,15 +1104,15 @@ Acceptance:
 - [ ] banner at the bottom of opened station details.
 - [ ] Stripe Checkout.
 - [ ] webhook.
-- [ ] magic link recovery.
-- [ ] max 3 active devices / rolling 365 days.
+- [ ] admin-reviewed support ticket and one-use transfer code.
+- [ ] max 1 active browser/device profile per new purchase; grandfather existing purchases.
 - [ ] hide all ads for entitled user.
 
 Acceptance:
 
 - no entitlement can be forged from frontend state alone,
 - payment webhook is idempotent,
-- ad-free persists across allowed devices,
+- ad-free bound to one browser/device profile per new purchase; verified support can move it,
 - free UX remains pleasant.
 
 ### Milestone 8 — Growth features

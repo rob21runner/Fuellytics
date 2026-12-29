@@ -140,6 +140,8 @@
             select: document.getElementById('route' + name + 'Choice'),
             towns: null
         }));
+        for(const field of fields)field.picker=root.FuelPicker.enhance(field.select);
+        root.FuelPicker.enhance(document.getElementById('routeDetour'));
         let active = null;
         let fuel = null;
         function reset() {
@@ -157,6 +159,7 @@
                 field.towns = null;
                 field.select.replaceChildren();
                 field.select.hidden = true;
+                field.picker.sync();
                 reset();
             });
         }
@@ -193,6 +196,7 @@
                 }
                 field.select.hidden = field.towns.length === 1;
                 if (field.towns.length === 1) field.select.value = '0';
+                field.picker.sync();
             }
             return field.select.value === '' ? null : field.towns[Number(field.select.value)];
         }
@@ -236,7 +240,7 @@
                 const towns = await Promise.all(fields.map(field => resolveTown(field, signal)));
                 if (towns.some(town => !town)) {
                     status.textContent = 'Choisissez les communes, puis relancez la recherche.';
-                    fields.find(field => field.select.value === '').select.focus();
+                    fields.find(field => field.select.value === '').picker.focus();
                     return;
                 }
                 const [start, end] = towns.map(town => pointFrom(town.centre.coordinates));

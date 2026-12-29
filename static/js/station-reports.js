@@ -62,6 +62,7 @@
     dialog.addEventListener('close',clearMap);
 
     for (const [code, label] of Object.entries(window.FuelMap.names)) fuel.add(new Option(label, code));
+    const kindPicker=window.FuelPicker.enhance(kind),fuelPicker=window.FuelPicker.enhance(fuel);
 
     function updateFields() {
         const isPrice = kind.value === 'price';
@@ -69,6 +70,7 @@
         document.getElementById('reportFuelField').hidden = !needsFuel;
         document.getElementById('reportPriceField').hidden = !isPrice;
         fuel.disabled = !needsFuel;
+        fuelPicker.sync();
         price.disabled = !isPrice;
         price.required = isPrice;
         const isLocation = kind.value === 'location';
@@ -92,7 +94,10 @@
         form.reset();
         kind.value = initialKind;
         form.hidden = false;
+        send.hidden = false;
+        dialog.querySelector('.report-scroll').scrollTop=0;
         fuel.value = selectedFuel;
+        kindPicker.sync();fuelPicker.sync();
         feedback.textContent = '';
         document.getElementById('reportStation').textContent =
             [station.brand || 'Station-service', station.address, station.city].filter(Boolean).join(' · ');
@@ -154,6 +159,7 @@
             }
             clearMap();
             form.hidden = true;
+            send.hidden = true;
             feedback.textContent = 'Signalement envoyé. Merci !';
         } catch {
             feedback.textContent = 'Envoi indisponible. Réessayez.';

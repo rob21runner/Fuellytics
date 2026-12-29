@@ -65,7 +65,7 @@ def dispatch_test_notification():
     return 0 if result.get("sent") == 1 else 2
 
 
-def run(analytics=False, push=False, real_push=False, restart_push=False):
+def run(analytics=False, push=False, real_push=False, restart_push=False, polish=False):
     directory = (ROOT / ".private").resolve()
     with tempfile.TemporaryDirectory(prefix="station-report-qa-", dir=directory) as tmp:
         work = Path(tmp).resolve()
@@ -120,7 +120,7 @@ def run(analytics=False, push=False, real_push=False, restart_push=False):
                         raise RuntimeError("The test server did not start.")
                 script = ("verify_real_web_push.cjs" if real_push else
                           "verify_price_notifications_ui.cjs" if push else
-                          "verify_product_metrics_ui.cjs" if analytics else "verify_station_reports_ui.cjs")
+                          "verify_product_metrics_ui.cjs" if analytics else "verify_polish_ui.cjs" if polish else "verify_station_reports_ui.cjs")
                 return subprocess.run(["node", f"scripts/{script}", origin], cwd=ROOT, env=env).returncode
             finally:
                 server.terminate()
@@ -136,4 +136,4 @@ if __name__ == "__main__":
         restart_push = "--real-push-restart" in sys.argv
         real_push = "--real-push" in sys.argv or restart_push
         raise SystemExit(run(analytics="--analytics" in sys.argv, push="--push" in sys.argv or real_push,
-                             real_push=real_push, restart_push=restart_push))
+                             real_push=real_push, restart_push=restart_push, polish='--polish' in sys.argv))

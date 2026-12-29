@@ -54,7 +54,7 @@ const origin=process.argv[2];
         }
         await page.locator('#stationActions .navigation-button').click();
         await page.locator('.trip-open').click();
-        await page.locator('.trip-form select').last().selectOption('map');
+        await page.getByRole('combobox',{name:'Point de départ'}).click();await page.getByRole('option',{name:'Centre de la carte',exact:true}).click();
         const comparison=page.waitForResponse(r=>new URL(r.url()).pathname==='/track/'&&r.ok()&&
             r.request().postDataJSON().type==='comparisonResult');
         await page.locator('.trip-submit').click();

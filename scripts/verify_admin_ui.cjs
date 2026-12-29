@@ -34,6 +34,7 @@ const periods=[];
 const server=http.createServer(async(req,res)=>{
     const url=new URL(req.url,'http://127.0.0.1');
     const json=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(value));};
+    if(url.pathname==='/api/admin/page-deliveries')return json(200,{enabled:true,available_since:'2026-12-29',total:11,pages:{map:8,overview:1,about:1,city:1},daily:[{day:now.toISOString().slice(0,10),count:11}]});
     if(url.pathname==='/api/admin/overview'){await new Promise(r=>setTimeout(r,150));return json(rejectOverview?503:200,overview);}
     if(url.pathname==='/api/admin/data'){periods.push(url.searchParams.toString());return json(rejectAudience?503:200,data);}
     if(url.pathname==='/api/admin/product')return json(rejectProduct?503:200,product);
@@ -50,7 +51,7 @@ const server=http.createServer(async(req,res)=>{
     const origin='http://127.0.0.1:'+server.address().port;
     const browser=await chromium.launch();
     try{
-       for(const [width,height,theme] of [[1440,1000,'light'],[768,1024,'dark'],[402,874,'light'],[320,700,'dark']]){
+       for(const [width,height,theme] of [[1920,944,'dark'],[1440,1000,'light'],[768,1024,'dark'],[402,874,'light'],[320,700,'dark']]){
             const context=await browser.newContext({viewport:{width,height},colorScheme:theme,reducedMotion:'reduce'});
             const page=await context.newPage();const errors=[];
             page.on('pageerror',err=>errors.push(err.message));
@@ -59,6 +60,9 @@ const server=http.createServer(async(req,res)=>{
             await page.locator('#operationsBody[aria-busy=false]').waitFor();
             await page.locator('#audienceBody[aria-busy=false]').waitFor();
             await page.locator('#productStats[aria-busy=false]').waitFor();
+            await page.locator('#deliveryCard[aria-busy=false]').waitFor();
+            assert.equal(await page.locator('#deliveryTotal').textContent(),'11');
+            assert.equal((await page.locator('.admin-sidebar').boundingBox()).x,0);
             await page.locator('#visitMap.leaflet-container').waitFor();
             await page.locator('#visitMap path.leaflet-interactive').first().waitFor();
             assert(await page.locator('#visitMap .leaflet-overlay-pane svg').first().evaluate(s=>s.getBoundingClientRect().width>100));

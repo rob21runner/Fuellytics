@@ -9,10 +9,11 @@
 	<link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/leaflet.css">
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 	<link rel="stylesheet" href="/static/css/style.css?v=0.1">
-	<link rel="stylesheet" href="/static/css/map.css?v=37">
+	<link rel="stylesheet" href="/static/css/map.css?v=38">
     <link rel="stylesheet" href="/static/css/favorites.css?v=3">
-    <link rel="stylesheet" href="/static/css/route-search.css?v=1">
-    <link rel="stylesheet" href="/static/css/station-reports.css?v=2">
+    <link rel="stylesheet" href="/static/css/route-search.css?v=2">
+    <link rel="stylesheet" href="/static/css/fuel-picker.css?v=1">
+    <link rel="stylesheet" href="/static/css/station-reports.css?v=4">
     <link rel="stylesheet" href="/static/css/monetization.css?v=2">
 	<link rel="manifest" href="/static/manifest.json?v=2">
 	<link rel="apple-touch-icon" href="/static/img/icons/apple-icon-180x180.png">
@@ -179,8 +180,9 @@
 <dialog id="stationReport" class="favorites-dialog" aria-labelledby="stationReportTitle">
     <div class="favorites-heading">
         <h2 id="stationReportTitle">Signaler une erreur</h2>
-        <button id="reportClose" class="favorites-close" type="button" aria-label="Fermer le signalement">×</button>
+        <button id="reportClose" class="favorites-close" type="button" aria-label="Fermer le signalement"><svg viewBox="0 0 20 20" fill="none" width="18" height="18" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
+    <div class="report-scroll">
     <p id="reportStation" class="favorites-note"></p>
     <form id="reportForm" class="report-form">
         <label for="reportKind">Information à vérifier</label>
@@ -212,14 +214,17 @@
         <label id="reportDetailsLabel" for="reportDetails">Précision (facultatif)</label>
         <textarea id="reportDetails" rows="3" maxlength="280"></textarea>
         <p class="favorites-note">Le signalement sera vérifié. Évitez les informations personnelles.</p>
-        <button id="reportSend" type="submit">Envoyer</button>
     </form>
-    <p id="reportFeedback" class="favorites-note" role="status"></p>
+    </div>
+    <div class="report-actions">
+        <p id="reportFeedback" class="favorites-note" role="status"></p>
+        <button id="reportSend" type="submit" form="reportForm">Envoyer</button>
+    </div>
 </dialog>
 <dialog id="routeSearch" class="favorites-dialog" aria-labelledby="routeTitle">
     <div class="favorites-heading">
         <h2 id="routeTitle">Stations sur mon trajet</h2>
-        <button class="route-close favorites-close" type="button" aria-label="Fermer la recherche sur le trajet">×</button>
+        <button class="route-close favorites-close" type="button" aria-label="Fermer la recherche sur le trajet"><svg viewBox="0 0 20 20" fill="none" width="18" height="18" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
     <form class="route-form">
         <label for="routeDeparture">Départ</label>
@@ -274,12 +279,13 @@
 <script src="/static/js/base.js?v=0.3"></script>
 <script src="/static/js/map-utils.js?v=21"></script>
 <script src="/static/js/trip-routing.js?v=28"></script>
-<script src="/static/js/trip.js?v=27"></script>
+<script src="/static/js/fuel-picker.js?v=1"></script>
+<script src="/static/js/trip.js?v=28"></script>
 <script src="/static/js/price-alerts.js?v=2"></script>
 <script src="/static/js/price-notifications.js?v=2"></script>
 <script src="/static/js/favorites.js?v=4"></script>
-<script src="/static/js/route-search.js?v=1"></script>
-<script src="/static/js/station-reports.js?v=2"></script>
+<script src="/static/js/route-search.js?v=2"></script>
+<script src="/static/js/station-reports.js?v=3"></script>
 <script src="/static/js/station-share.js?v=1"></script>
 <script src="/static/js/map-provider.js?v=2"></script>
 <script src="/static/js/map.js?v=42"></script>

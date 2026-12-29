@@ -24,3 +24,10 @@
 }
 .route-result strong,.route-result span {font-size:13px;font-weight:700;}
 .route-result small {grid-column:1/-1;font-size:11px;color:var(--map-muted);}
+
+#routeSearch{scrollbar-width:thin;scrollbar-color:var(--map-border) transparent;overscroll-behavior:contain}
+.map-page #routeSubmit {background:#258a42}
+
+.map-page #routeSearch .route-close{display:grid;place-items:center;line-height:1;border:1px solid var(--map-border);border-radius:50%;background:var(--map-surface);color:var(--map-ink)}
+.map-page #routeSearch .route-close:hover{background:var(--fuel-field)}
+#routeSearch .route-close svg{display:block;pointer-events:none}

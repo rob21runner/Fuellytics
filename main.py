@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, Request, Response
+from fastapi import FastAPI, Depends, Request, Response, BackgroundTasks
 from contextlib import asynccontextmanager
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, FileResponse
@@ -13,6 +13,8 @@ load_dotenv(dotenv_path="./.env")
 
 from routes import stations, track, admin, recap, trips, account, cities, reports, push, sharing, admin_setup, advertising
 from db import engine, get_db
+from audience_counts import schedule as count_page
+from routes import audience
 from sqlalchemy.orm import Session
 from logger import log_status, log_info_start, log_error
 
@@ -44,6 +46,8 @@ def render_public_template(name,path):
         html=f.read()
     title=unescape(re.search(r"<title>(.*?)</title>",html).group(1))
     description=unescape(re.search(r'<meta name="description" content="([^"]*)"',html).group(1))
+    if path == "/":
+        html=html.replace("</head>",'<link rel="stylesheet" href="/static/css/audience-choice.css?v=2"></head>').replace("</body>",'<script src="/static/js/audience-choice.js?v=1"></script></body>')
     return apply_public_chrome(html,path).replace("<!-- PUBLIC_METADATA -->",metadata(title,description,cities.canonical_origin(),path)).replace("<!-- PUBLIC_MAP_CONFIG -->",map_config())
 
 app.include_router(cities.router)
@@ -53,6 +57,7 @@ app.include_router(track.router)
 app.include_router(admin.router)
 app.include_router(admin.page_router)
 app.include_router(admin_setup.router)
+app.include_router(audience.router)
 app.include_router(advertising.router)
 app.include_router(recap.router)
 app.include_router(trips.router)
@@ -73,7 +78,7 @@ async def favicon():
     return FileResponse(favicon_path)
 
 @app.get("/", response_class=HTMLResponse)
-def root(request:Request,response:Response,db:Session=Depends(get_db)):
+def root(request:Request,response:Response,background:BackgroundTasks,db:Session=Depends(get_db)):
     import json
     import billing
     from monetization import DEVICE_COOKIE
@@ -82,14 +87,17 @@ def root(request:Request,response:Response,db:Session=Depends(get_db)):
     value=dict(ad_free=bool(who and who['ad_free']),campaign=None if who and who['ad_free'] else campaign(db))
     bootstrap='<script id="monetizationBootstrap" type="application/json">'+json.dumps(value).replace('<','\\u003c')+'</script>'
     account.private(response)
+    count_page(background,db,"map")
     return render_public_template("index.html","/").replace("<!-- MONETIZATION_BOOTSTRAP -->",bootstrap)
 
 @app.get("/overview", response_class=HTMLResponse)
-def overview():
+def overview(background:BackgroundTasks, db:Session=Depends(get_db)):
+    count_page(background,db,"overview")
     return render_public_template("overview.html","/overview")
 
 @app.get("/about", response_class=HTMLResponse)
-def about():
+def about(background:BackgroundTasks, db:Session=Depends(get_db)):
+    count_page(background,db,"about")
     return render_public_template("about.html","/about")
 
 @app.get("/admin", response_class=HTMLResponse)

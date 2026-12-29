@@ -45,9 +45,10 @@
         }
         const consumption=number('Conso. (L/100 km)',prefs.consumption,.1,50,.1),liters=number('Litres à acheter',prefs.liters,1,200,1);
         function choice(label,options,value) {
-            const field=node('label','trip-field',label),select=node('select');
+            const field=node('div','trip-field'),title=node('span','',label),select=node('select');
+            field.append(title);
             for(const [v,text] of options){const option=node('option','',text);option.value=v;select.append(option);}
-            select.value=value;field.append(select);grid.append(field);return select;
+            select.value=value;field.append(select);grid.append(field);window.FuelPicker.enhance(select,label);return select;
         }
         const radius=choice('Rayon',[5,10,20,30].map(v=>[v,v+' km']),prefs.radius);
         const origin=choice('Point de départ',[['gps','Ma position'],['map','Centre de la carte']],'gps');

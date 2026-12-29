@@ -1,7 +1,6 @@
 # Milestone 7 — contextual ads and Fuellytics Sans Pub
 
-The implementation is available locally at `/account`. Real payment acceptance,
-email delivery and advertising campaigns remain disabled until their actual
+The implementation is available locally at `/account`. Real payment acceptance and advertising campaigns remain disabled until their actual
 configuration is supplied. No Stripe key, SMTP credential, merchant identity or
 advertiser was invented. No real payment, email or ad campaign was created.
 
@@ -53,7 +52,7 @@ Use RobCore's secret management or the ignored local `.env`. Public examples in
 | `STRIPE_SECRET_KEY` | Matching `sk_test_…` / `sk_live_…` server key |
 | `STRIPE_WEBHOOK_SECRET` | Actual endpoint signing secret |
 | `LIVE_PAYMENTS_ENABLED` | Must explicitly be `true` for real purchases |
-| `SMTP_HOST`, `SMTP_PORT` | Actual configured mail relay; default port 587 |
+| `SMTP_HOST`, `SMTP_PORT` | Optional relay for grandfathered legacy email links; default port 587 |
 | `SMTP_TLS_MODE` | `starttls` or `ssl`; unencrypted delivery is rejected |
 | `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Relay identity and sender |
 | `ADS_ENABLED` | `false` by default; explicit `true` enables a complete valid local campaign |
@@ -61,8 +60,7 @@ Use RobCore's secret management or the ignored local `.env`. Public examples in
 | `AD_IMAGE` | Optional local `/static/ads/…` creative |
 
 Test Checkout can be used with actual Stripe sandbox keys. Live Checkout also
-requires working mail configuration, an HTTPS public origin and the explicit
-live switch. The public status response contains readiness flags, never keys.
+requires an HTTPS public origin and the explicit live switch. SMTP is not required for new purchases. The public status response contains readiness flags, never keys.
 Without payment configuration, the product page clearly says the purchase is
 not yet available. Test payments are labelled as tests, not real purchases.
 
@@ -108,9 +106,7 @@ these tables and requires a reviewed financial-data backup and stopped writers.
    from a redirect. Activation additionally needs the matching browser proof and
    committed paid order. The resulting device cookie is HttpOnly, SameSite=Lax
    and Secure on HTTPS. Only its SHA-256 hash is stored.
-5. Duplicate events/orders cannot multiply entitlements. Full refunds revoke the
-   right when no other valid purchase remains. Refunds arriving before fulfillment
-   are recorded and prevent a later paid event from granting access.
+5. Duplicate events/orders cannot multiply rights. New full refunds revoke only the device linked to that purchase, even if other purchases use the same email. Refunds arriving before fulfillment prevent a later paid event from granting access.
 
 Test and live entitlements, devices and recovery links are isolated even when
 they share an email address. A test payment cannot create rights after switching
@@ -118,29 +114,47 @@ to live mode. The API does not forward client GPS to Stripe or store it.
 
 ## Restoration and devices
 
-`/account/recovery` sends a one-use, 15-minute link only for an active purchase.
-Responses are generic for known/unknown addresses, including delivery failure.
-Email is dispatched after the HTTP response, with bounded TLS SMTP timeouts.
-Failed links are invalidated; only a sanitized failure category is logged.
-Interrupted delivery can be requested again; there is no durable mail queue yet.
+Each new EUR 2 purchase covers exactly one browser profile / installed PWA,
+not a hardware fingerprint. Different profiles on the same physical phone may
+have different cookies; the application does not attempt tracking or hardware
+identification. Multiple purchases using the same payment email are independent.
+A purchase UUID displayed in Settings is a public support reference, never a
+login secret. The device cookie is a server-derived random proof, HttpOnly,
+SameSite=Lax, Secure on HTTPS, rolling up to one year while status is checked.
+Only its hash is stored.
 
-The recovery token is in the URL fragment, which is removed by the account page
-before activation. GET/prefetch does not consume it; activation requires an
-explicit button and same-origin POST. Only its hash is stored. Each activation
-locks the user row before counting non-revoked devices seen in the last 365 days.
-At three devices, an email-verified recovery may replace one owned device in the
-same transaction. Token consumption and device creation commit together.
+After a cookie is lost, the user opens a ticket with the payment email, optional
+purchase reference, and short description. The response is generic regardless
+of whether a purchase matches. Do not collect card data, passwords or recovery
+codes in ticket text.
 
-Checkout email alone does not authorize inspecting or revoking another device:
-email verification is required for cross-device management and replacement.
-A device activated from Checkout can revoke itself. A revoked purchase device
-cannot be resurrected by replaying its old Checkout activation.
+An administrator opens Configuration & monétisation > Tickets d’assistance,
+checks the matching purchase and **manually verifies** ownership via a genuine
+Stripe receipt or proof that the customer controls the checkout email. Confirm
+that verification before issuing a code. Neither an unverified email nor the
+UUID is sufficient. The code is shown only once and must be communicated manually
+to the verified owner through an approved support channel. No email is sent by
+Fuellytics. The 24-hour code is stored hashed; reissuing invalidates the previous
+code. When the customer redeems it, the old browser is revoked and one new
+browser is activated atomically; the partial unique index prevents two active
+devices for a new purchase. Closing a ticket invalidates unused codes. Expired
+and used codes cannot restore access. A user with an already-active purchase
+cannot silently replace it with a different purchase in the same browser.
 
-All sensitive actions require an allowed Origin and have shared DB-backed rate
-limits using HMAC-derived keys, not stored raw client IPs. Configure trusted
-reverse-proxy forwarding correctly at public deployment; do not blindly trust
-arbitrary `X-Forwarded-For`. Account/payment responses, including errors, are
-private/no-store with Cookie variation and no-referrer policy.
+Legacy fulfilled/refunded purchases, and Checkout sessions already created under
+the previous policy, retain the previous account-based rights (up to three
+devices). Their legacy magic-link endpoints remain functional if SMTP was
+configured, and manual support is also available for them. The administrator
+must choose an owned legacy device to replace when the old slots are full.
+No existing Entitlement or Device is deleted by migration 0010. Do not restore
+an old application build to handle newly sold purchases without a data-aware
+migration strategy.
+
+All sensitive mutations require same origin, shared DB-backed rate limits where
+public, and restricted administrator credentials for ticket review. No moderator
+may issue a code. Account/payment responses are private/no-store and no-referrer.
+The ticket contains personal contact information; access must stay restricted and
+retention set by the merchant's privacy policy.
 
 ## Verification and remaining activation
 
@@ -154,7 +168,7 @@ private/no-store with Cookie variation and no-referrer policy.
 - Browser QA uses an isolated migrated SQLite database and synthetic paid
   fixtures, never real customer data, Stripe payments or email delivery.
   Desktop/mobile checks cover both entitlement states, the two ad positions,
-  immediate consent withdrawal and replacing one of three devices.
+  immediate consent withdrawal and transferring the single-device purchase.
   Results: `benchmarks/monetization-ui.json`.
 
 ## Commercial activation
@@ -164,13 +178,12 @@ browser session. The response exposes readiness without returning credentials.
 Check `payment_mode=test` and `checkout_ready=true` before sandbox Checkout,
 and `recovery_ready=true` before verifying restoration on a second device.
 These fields indicate configuration readiness. Complete the end-to-end checks
-before enabling the offer. Use the same HTTPS origin for Stripe return URLs
-and recovery links.
+before enabling the offer. Use the same HTTPS origin for Stripe return URLs and recovery.
 
 The local deployment has no Stripe/SMTP/campaign credentials configured.
 Before calling the milestone commercially active: configure actual sandbox keys
 and signed webhook forwarding, verify a full Stripe sandbox Checkout/receipt,
-verify mail delivery with an authorized address, supply the real merchant/support
+verify the manual support ticket/transfer with test evidence, supply the real merchant/support
 and required privacy/sale information, then deliberately configure live keys and
 the live switch. An advertiser/campaign or a reviewed ad network is also needed
 for actual advertising revenue. None of those external account actions was done.

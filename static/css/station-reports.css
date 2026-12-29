@@ -31,7 +31,7 @@
     cursor:pointer; text-decoration:underline;text-underline-offset:3px;
 }
 .station-position-action:before {content:"";width:13px;height:13px;border:2px solid #4caf50;border-radius:50%;box-sizing:border-box;}
-#stationReport:has(#reportLocationField:not([hidden])) {width:min(560px,calc(100vw - 20px));max-height:90dvh;overflow-y:auto;}
+#stationReport:has(#reportLocationField:not([hidden])) {width:min(560px,calc(100vw - 20px));}
 .report-location-field {display:grid;gap:7px;min-width:0;}
 .report-location-map {height:clamp(170px,34dvh,290px);width:100%;border:1px solid var(--map-border,#dce2df);border-radius:12px;overflow:hidden;background:#e6ebe7;}
 .report-map-legend {display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--map-ink,#25372d);}
@@ -89,9 +89,28 @@
 @media(prefers-reduced-motion:reduce){.review-skeleton{animation:none;}}
 @media(max-width:480px){.review-summary{gap:6px}.review-summary>div{padding:10px}.review-summary strong{font-size:20px}.review-toolbar select{max-width:100%}.review-location-dialog{padding:12px}}
 
-#stationReport .favorites-heading {position:sticky;top:-18px;z-index:1100;padding:12px 0;background:var(--map-surface,#fff);}
+/* The shell never scrolls: heading and action remain available while the
+   form scrolls independently, including while editing a location pin. */
+#stationReport[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:min(92dvh,900px);padding:0;overflow:hidden}
+#stationReport .favorites-heading{padding:10px 16px 8px;border-bottom:1px solid var(--map-border);background:var(--map-surface)}
+#stationReport #reportClose{display:grid;place-items:center;line-height:1;border:1px solid var(--map-border);border-radius:50%;background:var(--map-surface);color:var(--map-ink)}
+#stationReport #reportClose:hover{background:var(--fuel-field)}
+#stationReport #reportClose svg{display:block;pointer-events:none}
+.report-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 16px 14px;scrollbar-width:thin;scrollbar-color:var(--map-border) transparent}
+.report-scroll::-webkit-scrollbar{width:7px}
+.report-scroll::-webkit-scrollbar-track{background:transparent}
+.report-scroll::-webkit-scrollbar-thumb{background:var(--map-border);border:1.5px solid var(--map-surface);border-radius:99px}
+.report-scroll .favorites-note{margin:5px 0}
+.report-actions{padding:10px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--map-border);background:var(--map-surface)}
+.report-actions .favorites-note{margin:0 0 7px;line-height:1.4;overflow-wrap:anywhere}
+.report-actions #reportSend{width:100%;display:block}
+.report-actions #reportSend[hidden]{display:none!important}
+@media(max-width:420px){#stationReport .favorites-heading,.report-scroll,.report-actions{padding-inline:12px}.report-location-map{height:clamp(170px,31dvh,260px)}#stationReport .favorites-heading h2{font-size:18px}}
+
 .map-page #reportSend {background:#258a42;}
 .review-filter-group {display:flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--account-border);border-radius:11px;background:var(--account-surface);}
 .review-filter-group button {min-height:44px;padding:7px 10px;border:0;border-radius:8px;font-size:13px;font-weight:600;background:transparent;color:var(--account-ink);}
 .review-filter-group button[aria-pressed=true] {background:#258a42;color:#fff;}
 @media(max-width:480px){.review-nav{gap:8px;margin:0 0 12px}.review-nav img{width:103px;height:auto}.review-nav .back-map{font-size:12px;margin:0}.review-nav a:first-child{margin-right:auto}.review-filter-group button{padding:7px 8px;font-size:12px}.review-toolbar{gap:8px}}
+
+@media(prefers-color-scheme:dark){.report-map-legend span:first-child{color:#a2b8bb}.report-map-legend span:last-child{color:#76c982}}

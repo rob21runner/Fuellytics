@@ -30,7 +30,7 @@ const missingPrice=process.argv.includes('--missing-price');
   await page.evaluate(()=>{const compare=FuelTripRouting.compare;FuelTripRouting.compare=async(...args)=>{const result=await compare(...args);window.tripQA=result;return result;};});
   assert.equal(await page.locator('.trip-form select').count(),2,'No routing provider selector');
   assert.equal(calls.length,0,'No coordinates sent before the explicit comparison');
-  await page.locator('.trip-form select').nth(0).selectOption('20');
+  await page.getByRole('combobox',{name:'Rayon'}).click();await page.getByRole('option',{name:'20 km',exact:true}).click();
   await page.locator('.trip-submit').click();await page.locator('.trip-saving').waitFor({timeout:30000});
   assert.match(await page.locator('.trip-mode').textContent(),/routiers/);
   const routeCount=calls.length;assert.ok(routeCount>=1&&routeCount<=5);

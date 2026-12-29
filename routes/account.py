@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from db import get_db
 import billing
 from fuel_data import utc
-from models import Purchase, UserAccount, Device, MagicLink
+from models import Purchase, UserAccount, Device, MagicLink, SupportTicket
 from monetization import DEVICE_COOKIE, CHECKOUT_COOKIE, CONSENT_COOKIE, CONSENT_SECONDS, public_url, settings, mail_ready, consent_value, analytics_allowed
 
 from advertising import campaign
@@ -57,18 +57,18 @@ def current(request,db):
 
 def required(request,db):
     who=current(request,db)
-    if not who:raise HTTPException(401,'Restaurez votre achat par e-mail pour continuer.')
+    if not who:raise HTTPException(401,'Contactez le support pour restaurer votre achat.')
     return who
 
 
 def status(request,db):
     who=current(request,db)
     cfg=settings()
-    return dict(ad_free=bool(who and who['ad_free']),checkout_ready=cfg['ready'],recovery_ready=mail_ready(),
+    return dict(ad_free=bool(who and who['ad_free']),checkout_ready=cfg['ready'],recovery_ready=len(os.getenv('APP_SECRET',''))>=32,legacy_recovery_ready=mail_ready(),
         payment_mode=cfg['mode'],price_cents=200,currency='eur',campaign=None if who and who['ad_free'] else campaign(db),
-        analytics=analytics_allowed(request),account=None if not who else dict(email=who['user'].email, support_reference=who['user'].id,
+        analytics=analytics_allowed(request),account=None if not who else dict(email=who['user'].email, support_reference=who['device'].purchase_id or who['user'].id, legacy=who['device'].purchase_id is None,
         email_verified=who['device'].email_verified,current_device_id=who['device'].id,
-        devices=[billing.device_view(d) for d in billing.active_devices(db,who['user'].id)] if who['device'].email_verified else [billing.device_view(who['device'])]))
+        devices=[billing.device_view(d) for d in billing.active_devices(db,who['user'].id)] if who['device'].email_verified and not who['device'].purchase_id else [billing.device_view(who['device'])]))
 
 
 @router.get('/account',response_class=HTMLResponse)
@@ -80,7 +80,10 @@ def account_page(response:Response):
 @router.get('/monetization/status')
 def account_status(request:Request,response:Response,db:Session=Depends(get_db)):
     private(response)
-    return status(request,db)
+    data=status(request,db)
+    if data['ad_free']:
+        cookie(response,DEVICE_COOKIE,request.cookies[DEVICE_COOKIE],365*86400)
+    return data
 
 
 class PrivacyInput(BaseModel):
@@ -117,10 +120,10 @@ def start_checkout(request:Request,request_key:str=Header(alias='Idempotency-Key
     if len(raw)>128:raise HTTPException(400,'Session de paiement invalide.')
     browser_hash=billing.digest(raw)
     db.execute(billing.insert_for(db,Purchase).values(id=str(uuid4()),request_key=request_key,browser_hash=browser_hash,
-        status='pending',livemode=settings()['livemode'],created_at=billing.now()).on_conflict_do_nothing(index_elements=['request_key']))
+        status='pending',livemode=settings()['livemode'],created_at=billing.now(),single_device=True).on_conflict_do_nothing(index_elements=['request_key']))
     db.commit()
     order=db.scalar(select(Purchase).where(Purchase.request_key==request_key))
-    if order.browser_hash!=browser_hash:raise HTTPException(403,'Cette demande appartient à un autre navigateur.')
+    if order.browser_hash!=browser_hash or order.livemode!=settings()['livemode']:raise HTTPException(403,'Cette demande appartient à un autre navigateur.')
     if order.status=='paid':
         response=JSONResponse(dict(activation_session_id=order.stripe_session_id))
         cookie(response,CHECKOUT_COOKIE,raw,3600);private(response);return response
@@ -154,13 +157,22 @@ def activate_purchase(data:ActivateInput,request:Request,response:Response,db:Se
     if order.status=='pending':response.status_code=202;return dict(pending=True)
     if order.status!='paid':raise HTTPException(403,'Paiement non actif.')
     raw=hmac.new(os.environ['APP_SECRET'].encode(),f'purchase-device:{order.id}:{proof}'.encode(),hashlib.sha256).hexdigest()
-    if order.activation_consumed_at:
-        device=db.scalar(select(Device).where(Device.token_hash==billing.digest(raw),Device.revoked_at.is_(None)))
-        if not device:raise HTTPException(403,'Cet accès a été révoqué. Restaurez-le par e-mail.')
-    raw,device=billing.activate_device(db,order.user_id,billing.device_label(request.headers.get('user-agent','')),raw=raw)
-    order.activation_consumed_at=billing.now();db.commit()
+    label=billing.device_label(request.headers.get('user-agent',''))
+    who=billing.identity(db,request.cookies.get(DEVICE_COOKIE),touch=False)
+    if who and who['ad_free'] and who['device'].token_hash!=billing.digest(raw):
+        raise HTTPException(409,'Ce navigateur possède déjà un achat actif. Contactez le support pour transférer le nouvel achat.')
+    if order.single_device:
+        raw,device=billing.activate_single(db,order,label,raw)
+    else:
+        if order.activation_consumed_at:
+            device=db.scalar(select(Device).where(Device.token_hash==billing.digest(raw),Device.revoked_at.is_(None)))
+            if not device:raise HTTPException(403,'Cet accès a été révoqué. Contactez le support.')
+        raw,device=billing.activate_device(db,order.user_id,label,raw=raw)
+        order.activation_consumed_at=billing.now()
+    device_id=device.id
+    db.commit()
     cookie(response,DEVICE_COOKIE,raw,365*86400)
-    return dict(ad_free=True,device_id=device.id)
+    return dict(ad_free=True,device_id=device_id)
 
 
 @router.post('/billing/webhook')
@@ -208,6 +220,9 @@ class MagicInput(BaseModel):
 @router.post('/account/activate')
 def activate_magic(data:MagicInput,request:Request,response:Response,db:Session=Depends(get_db)):
     same_origin(request);private(response);limit(request,db,'magic-activate',15)
+    who=billing.identity(db,request.cookies.get(DEVICE_COOKIE),touch=False)
+    if who and who['ad_free'] and who['device'].purchase_id:
+        raise HTTPException(409,'Cet appareil possède déjà un achat actif.')
     found=db.scalar(select(MagicLink).where(MagicLink.token_hash==billing.digest(data.token),MagicLink.livemode==settings()['livemode']))
     if not found:raise HTTPException(400,'Lien expiré ou déjà utilisé.')
     db.scalar(select(UserAccount).where(UserAccount.id==found.user_id).with_for_update())
@@ -226,7 +241,60 @@ def revoke_device(device_id:str,request:Request,response:Response,db:Session=Dep
     if device_id!=who['device'].id and not who['device'].email_verified:raise HTTPException(403,'Confirmez votre adresse par un lien e-mail pour gérer les autres appareils.')
     db.scalar(select(UserAccount).where(UserAccount.id==who['user'].id).with_for_update())
     device=db.scalar(select(Device).where(Device.id==device_id,Device.user_id==who['user'].id).with_for_update())
-    if not device:raise HTTPException(404,'Appareil introuvable.')
+    if not device or (device_id!=who['device'].id and (device.purchase_id or who['device'].purchase_id)):
+        raise HTTPException(404,'Appareil introuvable.')
     device.revoked_at=billing.now();db.commit()
     if device_id==who['device'].id:response.delete_cookie(DEVICE_COOKIE,path='/')
     return dict(revoked=True)
+
+class TicketInput(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    email:str=Field(min_length=3,max_length=320)
+    reference:UUID|None=None
+    details:str=Field(default='',max_length=500)
+
+
+@router.post('/account/support',status_code=201)
+def support_ticket(data:TicketInput,request:Request,response:Response,db:Session=Depends(get_db)):
+    """Never reveal whether an email or reference exists. Operator verifies evidence manually."""
+    same_origin(request);private(response);limit(request,db,'support-ip',6)
+    try:email=billing.normalize_email(data.email)
+    except (ValueError,UnicodeError):raise HTTPException(422,'Adresse e-mail invalide.') from None
+    billing.rate_limit(db,'support-email',email,3)
+    ticket=SupportTicket(id=str(uuid4()),email=email,reference=str(data.reference) if data.reference else None,
+        details=data.details.strip(),livemode=settings()['livemode'],status='pending',created_at=billing.now())
+    db.add(ticket);db.commit()
+    return dict(ticket_reference=ticket.id,message='Demande transmise à l’assistance. Gardez cette référence de ticket.')
+
+
+class TransferInput(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    code:str=Field(min_length=40,max_length=64,pattern=r'^[A-Za-z0-9_-]+$')
+
+
+@router.post('/account/transfer')
+def redeem_transfer(data:TransferInput,request:Request,response:Response,db:Session=Depends(get_db)):
+    same_origin(request);private(response);limit(request,db,'support-code',12)
+    who=billing.identity(db,request.cookies.get(DEVICE_COOKIE),touch=False)
+    if who and who['ad_free']:
+        raise HTTPException(409,'Cet appareil possède déjà un achat actif.')
+    code_hash=billing.digest(data.code)
+    found=db.scalar(select(SupportTicket).where(SupportTicket.code_hash==code_hash,SupportTicket.livemode==settings()['livemode']))
+    if not found or not found.purchase_id:
+        raise HTTPException(400,'Code invalide, expiré ou déjà utilisé.')
+    order=db.scalar(select(Purchase).where(Purchase.id==found.purchase_id).with_for_update())
+    ticket=db.scalar(select(SupportTicket).where(SupportTicket.id==found.id).with_for_update().execution_options(populate_existing=True))
+    if (not order or order.status!='paid' or order.livemode!=settings()['livemode'] or
+            ticket.status!='issued' or ticket.code_hash!=code_hash or not ticket.expires_at or
+            utc(ticket.expires_at)<=billing.now()):
+        raise HTTPException(400,'Code invalide, expiré ou déjà utilisé.')
+    label=billing.device_label(request.headers.get('user-agent',''))
+    if order.single_device:
+        raw,device=billing.activate_single(db,order,label,secrets.token_urlsafe(32),transfer=True)
+    else:
+        raw,device=billing.activate_device(db,order.user_id,label,replace_device_id=ticket.legacy_device_id)
+        order.activation_consumed_at=order.activation_consumed_at or billing.now()
+    ticket.status='used';ticket.used_at=billing.now();ticket.code_hash=None
+    device_id=device.id;db.commit()
+    cookie(response,DEVICE_COOKIE,raw,365*86400)
+    return dict(ad_free=True,device_id=device_id)

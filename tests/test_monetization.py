@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 import billing
 from db import get_db
-from models import Purchase, UserAccount, Entitlement, Device, MagicLink, PaymentEvent, Interaction
+from models import Purchase, UserAccount, Entitlement, Device, MagicLink, PaymentEvent, Interaction, SupportTicket
 from monetization import DEVICE_COOKIE, CONSENT_COOKIE, consent_value
 from routes import account, track
 from tests.test_data_path import database
@@ -37,7 +37,8 @@ def config(monkeypatch):
 
 
 def client_for(database):
-    app=FastAPI();app.include_router(account.router);app.include_router(track.router)
+    from routes import admin_setup
+    app=FastAPI();app.include_router(account.router);app.include_router(track.router);app.include_router(admin_setup.router)
     from main import root
     app.get('/',response_class=HTMLResponse)(root)
     def session():
@@ -159,7 +160,8 @@ def test_webhook_is_idempotent_and_redirect_alone_never_grants(database,monkeypa
     state=client.get('/monetization/status').json();assert state['ad_free'] and not state['account']['email_verified']
     token=client.cookies.get(DEVICE_COOKIE)
     with Session(database) as db:
-        assert db.scalar(select(func.count()).select_from(Entitlement))==1
+        assert db.scalar(select(func.count()).select_from(Entitlement))==0
+        assert db.scalar(select(Device.purchase_id))==order.id
         assert db.scalar(select(func.count()).select_from(Device))==1
         assert db.scalar(select(Device.token_hash))==billing.digest(token)
         assert db.scalar(select(UserAccount.email))=='alice@example.com'
@@ -202,8 +204,10 @@ def test_device_limit_expired_slots_and_replacement(database):
 def test_purchase_cookie_cannot_manage_an_existing_emails_other_devices(database,monkeypatch):
     client=client_for(database);order=start(client,database,monkeypatch);assert deliver(client,event_for(order)).status_code==200
     assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==200
-    with Session(database) as db:
-        uid=db.scalar(select(UserAccount.id));raw,other=billing.activate_device(db,uid,'Other',email_verified=True);db.commit();oid=other.id
+    second=client_for(database);other_order=start(second,database,monkeypatch)
+    assert deliver(second,event_for(other_order)).status_code==200
+    oid=second.post('/billing/activate',json={'session_id':other_order.stripe_session_id}).json()['device_id']
+    assert second.get('/monetization/status').json()['ad_free']
     assert client.post('/account/devices/'+oid+'/revoke',json={}).status_code==403
     assert len(client.get('/monetization/status').json()['account']['devices'])==1
 
@@ -284,10 +288,12 @@ def test_refund_revokes_access_without_erasing_another_valid_purchase(database,m
     assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==200
     second_client=client_for(database);second=start(second_client,database,monkeypatch)
     second_event=event_for(second);assert deliver(second_client,second_event).status_code==200
+    assert second_client.post('/billing/activate',json={'session_id':second.stripe_session_id}).status_code==200
     for index,payment in enumerate([event,second_event]):
         refund=dict(id='evt_'+uuid4().hex,type='charge.refunded',livemode=False,data=dict(object=dict(refunded=True,payment_intent=payment['data']['object']['payment_intent'])))
         assert deliver(client,refund).status_code==200
-        assert client.get('/monetization/status').json()['ad_free']==(index==0)
+        assert client.get('/monetization/status').json()['ad_free'] is False
+        assert second_client.get('/monetization/status').json()['ad_free']==(index==0)
 
 
 def test_paid_checkout_retry_recovers_activation_without_a_second_charge(database,monkeypatch):
@@ -334,9 +340,96 @@ def test_mail_failure_does_not_reveal_whether_an_address_bought(database,monkeyp
 def test_checkout_email_alone_cannot_disclose_other_device_names(database,monkeypatch):
     client=client_for(database);order=start(client,database,monkeypatch)
     assert deliver(client,event_for(order)).status_code==200
+    second=client_for(database);second_order=start(second,database,monkeypatch)
+    assert deliver(second,event_for(second_order)).status_code==200
+    assert second.post('/billing/activate',json={'session_id':second_order.stripe_session_id},headers={'User-Agent':'Firefox/ Linux'}).status_code==200
+    response=client.post('/billing/activate',json={'session_id':order.stripe_session_id})
+    assert response.status_code==200
+    status=client.get('/monetization/status').json()
+    assert len(status['account']['devices'])==1 and 'Firefox' not in str(status)
+    assert status['account']['support_reference']==order.id
+    assert client_for(database).get('/monetization/status').json()['account'] is None
+
+
+def authorize_admin(client, monkeypatch):
+    from routes import admin
+    monkeypatch.setattr(admin,'admin_users',['qa-admin'])
+    monkeypatch.setattr(admin,'admin_passwords',['qa-password'])
+    client.headers.update({'Referer':'http://testserver/admin'})
+    return ('qa-admin','qa-password')
+
+
+def test_single_device_support_transfer_and_replay(database,monkeypatch):
+    old=client_for(database);order=start(old,database,monkeypatch)
+    assert deliver(old,event_for(order)).status_code==200
+    assert old.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==200
+    new=client_for(database)
+    # The reference and email cannot activate or prove ownership.
+    assert new.post('/account/transfer',json={'code':order.id}).status_code==422
+    ticket=new.post('/account/support',json={'email':'alice@example.com','reference':order.id,'details':'Nouveau téléphone'})
+    assert ticket.status_code==201
+    tid=ticket.json()['ticket_reference']
+    path='/api/admin/setup/tickets/'+tid+'/issue'
+    assert new.post(path,json={'purchase_id':order.id,'evidence':'verified_receipt','confirmed':True}).status_code==401
+    auth=authorize_admin(new,monkeypatch)
+    assert new.get('/api/admin/setup/tickets',auth=auth).json()['tickets'][0]['purchases'][0]['reference']==order.id
+    args={'purchase_id':order.id,'evidence':'verified_receipt','confirmed':True}
+    assert new.post(path,json=args,auth=auth,headers={'Origin':'https://evil.example'}).status_code==403
+    assert new.post(path,json={**args,'confirmed':False},auth=auth).status_code==422
+    first=new.post(path,json=args,auth=auth);assert first.status_code==200,first.text
+    second=new.post(path,json=args,auth=auth);assert second.status_code==200,second.text
+    assert first.json()['code']!=second.json()['code']
+    code=second.json()['code']
+    assert new.post('/account/transfer',json={'code':first.json()['code']}).status_code==400
+    assert old.get('/monetization/status').json()['ad_free'] # still valid before redeem
+    with Session(database) as db:assert db.get(SupportTicket,tid).code_hash==billing.digest(code)
+    assert new.post('/account/transfer',json={'code':code}).status_code==200
+    assert new.get('/monetization/status').json()['ad_free']
+    assert not old.get('/monetization/status').json()['ad_free']
+    assert old.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==403
+    assert client_for(database).post('/account/transfer',json={'code':code}).status_code==400
+    with Session(database) as db:
+        assert db.scalar(select(func.count()).select_from(Device).where(Device.purchase_id==order.id,Device.revoked_at.is_(None)))==1
+        assert db.get(SupportTicket,tid).status=='used' and db.get(SupportTicket,tid).code_hash is None
+
+
+def test_wrong_email_ticket_cannot_issue_and_mode_isolated(database,monkeypatch):
+    buyer=client_for(database);order=start(buyer,database,monkeypatch);assert deliver(buyer,event_for(order)).status_code==200
+    visitor=client_for(database)
+    known=visitor.post('/account/support',json={'email':'alice@example.com','reference':order.id})
+    unknown=visitor.post('/account/support',json={'email':'someone@example.com','reference':order.id})
+    assert known.status_code==unknown.status_code==201 and known.json()['message']==unknown.json()['message']
+    auth=authorize_admin(visitor,monkeypatch)
+    args={'purchase_id':order.id,'evidence':'verified_receipt','confirmed':True}
+    assert visitor.post('/api/admin/setup/tickets/'+unknown.json()['ticket_reference']+'/issue',auth=auth,json=args).status_code==409
+    code=visitor.post('/api/admin/setup/tickets/'+known.json()['ticket_reference']+'/issue',auth=auth,json=args).json()['code']
+    monkeypatch.setenv('PAYMENTS_MODE','live')
+    assert visitor.post('/account/transfer',json={'code':code}).status_code==400
+    monkeypatch.setenv('PAYMENTS_MODE','test')
+    assert visitor.post('/account/transfer',json={'code':code}).status_code==200
+    assert buyer.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==403
+
+
+def test_legacy_entitlement_retained_independently_of_new_purchase(database,monkeypatch):
+    old=client_for(database);order=start(old,database,monkeypatch)
+    with Session(database) as db:db.get(Purchase,order.id).single_device=False;db.commit()
+    assert deliver(old,event_for(order)).status_code==200
+    assert old.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==200
+    new=client_for(database);single=start(new,database,monkeypatch)
+    assert deliver(new,event_for(single)).status_code==200
+    assert new.post('/billing/activate',json={'session_id':single.stripe_session_id}).status_code==200
     with Session(database) as db:
         uid=db.scalar(select(UserAccount.id))
-        for i in range(3):billing.activate_device(db,uid,'Private device '+str(i));db.commit()
-    response=client.post('/billing/activate',json={'session_id':order.stripe_session_id})
-    assert response.status_code==409 and response.json()['detail']['code']=='device_limit'
-    assert 'devices' not in response.json()['detail'] and 'Private device' not in response.text
+        assert len(billing.active_devices(db,uid))==1
+        billing.activate_device(db,uid,'Legacy other');db.commit()
+    assert old.get('/monetization/status').json()['ad_free']
+    assert new.get('/monetization/status').json()['ad_free']
+
+
+def test_live_checkout_ready_without_smtp(monkeypatch):
+    monkeypatch.setenv('PUBLIC_BASE_URL','https://fuellytics.example')
+    monkeypatch.setenv('PAYMENTS_MODE','live')
+    monkeypatch.setenv('STRIPE_SECRET_KEY','sk_live_fixture')
+    monkeypatch.setenv('LIVE_PAYMENTS_ENABLED','true')
+    from monetization import settings
+    assert settings()['ready']

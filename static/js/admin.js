@@ -260,12 +260,40 @@ function resetAudience(){
     $('geolocPie').replaceChildren(make('p','Données indisponibles.','empty-note'));
     visitMap?.remove();visitMap=null;set('mapStatus','Données indisponibles.');
 }
+async function loadDeliveries(params, signal) {
+    const card=$('deliveryCard');
+    if(!card)return;
+    card.setAttribute('aria-busy','true');
+    const ids={map:'deliveryMap',overview:'deliveryOverview',about:'deliveryAbout',city:'deliveryCity'};
+    $('deliveryGraph').replaceChildren();
+    set('deliveryStatus','Chargement…');
+    try{
+        const r=await fetch('/api/admin/page-deliveries?'+params,{signal,cache:'no-store'});
+        if(!r.ok)throw new Error();
+        const d=await r.json();if(signal.aborted)return;
+        set('deliveryTotal',display(d.total));
+        for(const [key,id] of Object.entries(ids))set(id,display(d.pages[key]));
+        const series=new Map(d.daily.map(x=>[x.day,x.count]));
+        const max=Math.max(1,...series.values());
+        if(d.total && endDate>=startDate){
+            for(let day=startDate;day<=endDate;day=moveDay(day,1)){
+                const key=formatDate(day),n=series.get(key)||0;
+                const cell=make('div');cell.title=key+' : '+display(n)+' page(s)';
+                const bar=make('i');bar.style.height=(n/max*100)+'%';cell.append(bar);$('deliveryGraph').append(cell);
+            }
+        }
+        set('deliveryStatus',!d.enabled?'Comptage désactivé sur le serveur.':d.available_since?'Données disponibles depuis le '+d.available_since+'. Les jours antérieurs ne sont pas mesurés.':'Aucune page comptabilisée depuis l’activation du compteur.');
+    }catch{if(!signal.aborted){set('deliveryTotal','—');Object.values(ids).forEach(id=>set(id,'—'));set('deliveryStatus','Comptage indisponible. Vérifiez la migration 0011.');}}
+    finally{if(!signal.aborted)card.setAttribute('aria-busy','false');}
+}
+
 async function loadAdminData(){
     updatePeriodLabel();
     const params='from='+formatDate(startDate)+'&to='+formatDate(endDate);
     window.loadProductStats(params);
     adminRequest?.abort();
     const controller=new AbortController();adminRequest=controller;
+    loadDeliveries(params,controller.signal);
     $('audienceBody').setAttribute('aria-busy','true');$('audienceError').hidden=true;
     const timeout=setTimeout(()=>controller.abort(),12000);
     try{
@@ -286,9 +314,21 @@ document.querySelectorAll('.range-buttons button').forEach(button=>button.addEve
 $('refreshAll').addEventListener('click',()=>{loadOperations();loadAdminData();});
 $('operationsRetry').addEventListener('click',loadOperations);
 $('audienceRetry').addEventListener('click',loadAdminData);
+let navFrame=0;
 function updateNav(){
-    const hash=['#pilotage','#audience','#usage','#setup'].includes(location.hash)?location.hash:'#pilotage';
-    document.querySelectorAll('.admin-nav a[href^="#"]').forEach(a=>{if(a.getAttribute('href')===hash)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});
+    const anchors=['#pilotage','#audience','#usage','#setup'];
+    const line=Math.min(220,innerHeight*.28);
+    let active=anchors[0];
+    for(const id of anchors){
+        const section=document.querySelector(id);
+        if(section&&section.getBoundingClientRect().top<=line)active=id;
+    }
+    if(scrollY+innerHeight>=document.documentElement.scrollHeight-4)active=anchors.at(-1);
+    document.querySelectorAll('.admin-nav a[href^="#"]').forEach(a=>{if(a.getAttribute('href')===active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});
 }
-window.addEventListener('hashchange',updateNav);updateNav();
+function queueNav(){if(!navFrame)navFrame=requestAnimationFrame(()=>{navFrame=0;updateNav();});}
+window.addEventListener('hashchange',queueNav);
+window.addEventListener('scroll',queueNav,{passive:true});
+window.addEventListener('resize',queueNav);
+updateNav();
 loadOperations();loadAdminData();

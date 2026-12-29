@@ -48,7 +48,7 @@ const origin=process.argv[2];
    await page.emulateMedia({colorScheme:'light'});
    await page.click('.trip-open');assert.equal(requests.length,0,'Opening the calculator does not contact IGN');
    await page.locator('.trip-form input').nth(0).fill('6.5');await page.locator('.trip-form input').nth(1).fill('40');
-   await page.locator('.trip-form select').nth(0).selectOption('20');
+   await page.getByRole('combobox',{name:'Rayon'}).click();await page.getByRole('option',{name:'20 km',exact:true}).click();
    assert.equal(await page.locator('.trip-form select').count(),2,'No provider selection');
    await page.locator('.trip-submit').click();await page.locator('.trip-saving').waitFor({timeout:25000});
    const routeCount=routes.length;assert.ok(routeCount>=1&&routeCount<=5);assert.equal(new Set(routes).size,routeCount);
@@ -74,7 +74,7 @@ const origin=process.argv[2];
    await page.locator('.trip-output').screenshot({path:`.private/trip-results-${viewport.width}.png`});
    await page.evaluate(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:(ok,fail)=>fail({code:1})}}));
    await page.locator('.trip-submit').click();await page.locator('.trip-error').waitFor();assert.match(await page.locator('.trip-error').textContent(),/centre de la carte/);
-   await page.locator('.trip-form select').nth(1).selectOption('map');
+   await page.getByRole('combobox',{name:'Point de départ'}).click();await page.getByRole('option',{name:'Centre de la carte',exact:true}).click();
    await page.locator('.trip-submit').click();await page.locator('.trip-saving').waitFor();assert.match(await page.locator('.trip-mode').textContent(),/routiers/);
    // A different explicit departure bypasses old route cache; failed IGN is visibly estimated.
    providerFails=true;

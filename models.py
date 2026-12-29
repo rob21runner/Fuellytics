@@ -159,6 +159,7 @@ class Device(Base):
     __tablename__ = 'device'
     id = Column(String(36), primary_key=True)
     user_id = Column(String(36), ForeignKey('user_account.id'), nullable=False)
+    purchase_id = Column(String(36), ForeignKey('purchase.id'), nullable=True)
     token_hash = Column(String(64), nullable=False, unique=True)
     label = Column(String(80), nullable=False)
     email_verified = Column(Boolean, nullable=False, default=False)
@@ -166,7 +167,8 @@ class Device(Base):
     first_seen_at = Column(DateTime(timezone=True), nullable=False)
     last_seen_at = Column(DateTime(timezone=True), nullable=False)
     revoked_at = Column(DateTime(timezone=True))
-    __table_args__ = (Index('ix_device_user_active','user_id','revoked_at','last_seen_at'),)
+    __table_args__ = (Index('ix_device_user_active','user_id','revoked_at','last_seen_at'),
+                      Index('uq_device_active_purchase','purchase_id',unique=True,sqlite_where=text('purchase_id IS NOT NULL AND revoked_at IS NULL'),postgresql_where=text('purchase_id IS NOT NULL AND revoked_at IS NULL')))
 
 
 class Purchase(Base):
@@ -182,7 +184,27 @@ class Purchase(Base):
     created_at = Column(DateTime(timezone=True), nullable=False)
     paid_at = Column(DateTime(timezone=True))
     activation_consumed_at = Column(DateTime(timezone=True))
+    single_device = Column(Boolean, nullable=False, default=True, server_default=text('true'))
     __table_args__ = (Index('ix_purchase_user_status','user_id','status'),)
+
+
+class SupportTicket(Base):
+    __tablename__ = 'support_ticket'
+    id = Column(String(36), primary_key=True)
+    email = Column(String(320), nullable=False)
+    reference = Column(String(36))
+    details = Column(String(500), nullable=False, default='')
+    livemode = Column(Boolean, nullable=False)
+    status = Column(String(24), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    purchase_id = Column(String(36), ForeignKey('purchase.id'))
+    legacy_device_id = Column(String(36), ForeignKey('device.id'))
+    code_hash = Column(String(64), unique=True)
+    expires_at = Column(DateTime(timezone=True))
+    issued_by = Column(String(128))
+    verified_evidence = Column(String(24))
+    used_at = Column(DateTime(timezone=True))
+    __table_args__ = (Index('ix_ticket_status_mode','livemode','status','created_at'),)
 
 
 class MagicLink(Base):

@@ -1,4 +1,4 @@
-"""Server-verified Stripe entitlements and one-use email recovery."""
+"""Server-verified per-purchase Stripe rights and grandfathered legacy recovery."""
 import hashlib
 import hmac
 import json
@@ -14,7 +14,8 @@ from uuid import uuid4
 
 import requests
 from fastapi import HTTPException
-from sqlalchemy import select, func, delete
+from sqlalchemy import select, func, delete, update
+from sqlalchemy.exc import ProgrammingError, OperationalError
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -68,12 +69,19 @@ def entitlement(db, user_id):
 def identity(db, raw, *, touch=True):
     if not raw or not isinstance(raw,str) or len(raw)>128:
         return None
-    row = db.execute(select(Device,UserAccount,Entitlement.status).join(UserAccount,UserAccount.id==Device.user_id).outerjoin(
-        Entitlement,(Entitlement.user_id==UserAccount.id)&(Entitlement.type=='ad_free')&(Entitlement.livemode==settings()['livemode'])).where(
+    try:
+        row = db.execute(select(Device,UserAccount,Entitlement.status,Purchase.status,Purchase.single_device).join(UserAccount,UserAccount.id==Device.user_id).outerjoin(
+        Entitlement,(Entitlement.user_id==UserAccount.id)&(Entitlement.type=='ad_free')&(Entitlement.livemode==settings()['livemode'])).outerjoin(Purchase,(Purchase.id==Device.purchase_id)&(Purchase.user_id==Device.user_id)&(Purchase.livemode==Device.livemode)).where(
         Device.token_hash==digest(raw),Device.livemode==settings()['livemode'],Device.revoked_at.is_(None),Device.last_seen_at>=now()-timedelta(days=365))).first()
+    except (ProgrammingError,OperationalError):
+        if not touch:raise
+        db.rollback()
+        return None
     if row is None:
         return None
-    device,user,status=row
+    device,user,status,purchase_status,single=row
+    if device.purchase_id:
+        status = 'active' if single and purchase_status=='paid' else 'inactive'
     if touch and utc(device.last_seen_at)<now()-timedelta(hours=1):
         # Do not extend a device that was revoked after the initial read.
         from sqlalchemy import update
@@ -86,7 +94,7 @@ def identity(db, raw, *, touch=True):
 
 
 def active_devices(db,user_id):
-    return db.scalars(select(Device).where(Device.user_id==user_id,Device.revoked_at.is_(None),
+    return db.scalars(select(Device).where(Device.user_id==user_id,Device.purchase_id.is_(None),Device.revoked_at.is_(None),
         Device.livemode==settings()['livemode'],Device.last_seen_at>=now()-timedelta(days=365)).order_by(Device.last_seen_at.desc())).all()
 
 
@@ -107,7 +115,7 @@ def activate_device(db,user_id,label,raw=None,replace_device_id=None,email_verif
         raise HTTPException(403,'Achat sans publicité non actif.')
     if raw:
         existing=db.scalar(select(Device).where(Device.token_hash==digest(raw)))
-        if existing and existing.user_id==user_id and existing.livemode==settings()['livemode'] and existing.revoked_at is None and utc(existing.last_seen_at)>=now()-timedelta(days=365):
+        if existing and existing.user_id==user_id and existing.purchase_id is None and existing.livemode==settings()['livemode'] and existing.revoked_at is None and utc(existing.last_seen_at)>=now()-timedelta(days=365):
             existing.last_seen_at=now()
             existing.email_verified=existing.email_verified or email_verified
             return raw,existing
@@ -126,6 +134,31 @@ def activate_device(db,user_id,label,raw=None,replace_device_id=None,email_verif
     raw=raw or secrets.token_urlsafe(32)
     device=Device(id=str(uuid4()),user_id=user_id,token_hash=digest(raw),label=label,email_verified=email_verified,livemode=settings()['livemode'],first_seen_at=now(),last_seen_at=now())
     db.add(device);user.last_login_at=now();db.flush()
+    return raw,device
+
+
+
+def activate_single(db, order, label, raw, *, transfer=False):
+    """Caller holds the purchase row lock. Unique active purchase index also protects concurrent activation."""
+    if not order.single_device or order.status!='paid' or order.livemode!=settings()['livemode']:
+        raise HTTPException(403,'Achat sans publicité non actif.')
+    # An active device is reserved until support approves a move; expiration is not a second licence.
+    existing=db.scalar(select(Device).where(Device.purchase_id==order.id,Device.revoked_at.is_(None)).with_for_update())
+    if existing is not None and not transfer:
+        if existing.token_hash==digest(raw) and utc(existing.last_seen_at)>=now()-timedelta(days=365):
+            existing.last_seen_at=now()
+            return raw,existing
+        raise HTTPException(403,'Cet achat est déjà associé à un navigateur. Contactez le support.')
+    if order.activation_consumed_at and not transfer:
+        raise HTTPException(403,'Cet achat a déjà été activé. Contactez le support.')
+    if existing is not None:
+        existing.revoked_at=now()
+        db.flush()
+    device=Device(id=str(uuid4()),user_id=order.user_id,purchase_id=order.id,
+                  token_hash=digest(raw),label=label,email_verified=False,
+                  livemode=order.livemode,first_seen_at=now(),last_seen_at=now())
+    order.activation_consumed_at=now()
+    db.add(device);db.flush()
     return raw,device
 
 
@@ -219,7 +252,7 @@ def fulfill(db,event):
         user=db.scalar(select(UserAccount).where(UserAccount.email==email).with_for_update())
         order.user_id=user.id;order.stripe_session_id=session_id;order.payment_id=payment_id;order.paid_at=now()
         order.status='refunded' if db.get(RefundedPayment,payment_id) else 'paid'
-        if order.status=='paid':
+        if order.status=='paid' and not order.single_device:
             row=insert_for(db,Entitlement).values(id=str(uuid4()),user_id=user.id,type='ad_free',status='active',livemode=order.livemode,provider='stripe',provider_payment_id=payment_id,purchased_at=now())
             db.execute(row.on_conflict_do_update(index_elements=['user_id','type','livemode'],set_={'status':'active'}))
     elif kind=='charge.refunded' and obj.get('refunded') is True:
@@ -231,7 +264,10 @@ def fulfill(db,event):
         if order and order.user_id:
             db.scalar(select(UserAccount).where(UserAccount.id==order.user_id).with_for_update())
             order.status='refunded';db.flush()
-            remaining=db.scalar(select(func.count()).select_from(Purchase).where(Purchase.user_id==order.user_id,Purchase.livemode==order.livemode,Purchase.status=='paid'))
+            if order.single_device:
+                db.execute(update(Device).where(Device.purchase_id==order.id,Device.revoked_at.is_(None)).values(revoked_at=now()))
+                return
+            remaining=db.scalar(select(func.count()).select_from(Purchase).where(Purchase.user_id==order.user_id,Purchase.livemode==order.livemode,Purchase.single_device.is_(False),Purchase.status=='paid'))
             if not remaining:
                 ent=entitlement(db,order.user_id)
                 if ent:ent.status='refunded'

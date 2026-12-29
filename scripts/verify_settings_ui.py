@@ -21,15 +21,18 @@ def seed():
     from sqlalchemy.orm import Session
     path = Path(engine.url.database).resolve()
     assert path.is_relative_to(ROOT / ".private") and path.name == "settings.db"
-    uid = "11111111-1111-4111-8111-111111111111"
     now = datetime.now(timezone.utc)
     with Session(engine) as db:
-        db.add(UserAccount(id=uid,email="local-only@example.test",created_at=now))
-        db.flush()
-        db.add(Entitlement(id=str(uuid4()),user_id=uid,type="ad_free",status="active",livemode=False,provider="stripe",provider_payment_id="pi_fixture",purchased_at=now))
-        db.add(Purchase(id=str(uuid4()),request_key=str(uuid4()),browser_hash="qa",user_id=uid,status="paid",livemode=False,created_at=now,paid_at=now))
-        db.add(Device(id=str(uuid4()),user_id=uid,token_hash=billing.digest("qa-device-token-123456789012345678901234567890"),label="QA",email_verified=True,livemode=False,first_seen_at=now,last_seen_at=now))
+        for i in range(1,4):
+            uid = f"11111111-1111-4111-8111-11111111111{i}"
+            pid = f"22222222-2222-4222-8222-22222222222{i}"
+            db.add(UserAccount(id=uid,email=f"local-only-{i}@example.test",created_at=now))
+            db.flush()
+            db.add(Purchase(id=pid,request_key=str(uuid4()),browser_hash="qa",user_id=uid,status="paid",livemode=False,single_device=True,created_at=now,paid_at=now,activation_consumed_at=now))
+            db.flush()
+            db.add(Device(id=str(uuid4()),user_id=uid,purchase_id=pid,token_hash=billing.digest("qa-device-token-123456789012345678901234567890-"+str(i)),label="QA",email_verified=False,livemode=False,first_seen_at=now,last_seen_at=now))
         db.commit()
+
 
 
 def run():

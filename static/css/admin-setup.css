@@ -12,3 +12,10 @@
 #supportResult{overflow-wrap:anywhere}
 .setup-guide{margin:0;padding-left:20px;display:grid;gap:8px;font-size:13px;line-height:1.5}
 @media(max-width:850px){#setup .setup-grid{grid-template-columns:minmax(0,1fr)}}
+
+.ticket-card{border:1px solid var(--fuel-border,#9ca3af);border-radius:12px;padding:14px;display:grid;gap:8px;min-width:0;margin-top:12px;overflow-wrap:anywhere}
+.ticket-card p{margin:0}.ticket-reference{font-size:.77rem;user-select:all;overflow-wrap:anywhere}.ticket-fields{display:grid;gap:10px}
+.ticket-fields fieldset{margin:0;border:1px solid var(--fuel-border,#9ca3af);border-radius:9px;padding:8px;min-width:0}
+.ticket-fields legend{font-weight:600;font-size:.83rem}.ticket-fields label{display:flex;align-items:flex-start;gap:8px;padding:7px 0;font-size:.83rem;overflow-wrap:anywhere}
+.ticket-fields input{margin-top:3px;flex-shrink:0;accent-color:#478d58;min-height:auto;width:auto}.ticket-actions{display:flex;gap:6px;flex-wrap:wrap}
+.ticket-code{display:grid;gap:8px;overflow-wrap:anywhere}.ticket-code[hidden],.ticket-fields fieldset[hidden]{display:none}

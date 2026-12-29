@@ -24,12 +24,13 @@ const credentials={username:'qa-moderator',password:'local-report-qa'};
             await dialog.waitFor();
             const box=await dialog.boundingBox();
             assert(box.x>=0&&box.x+box.width<=width+1&&box.height<844);
-            await dialog.getByLabel('Information à vérifier').selectOption(kind);
+            await dialog.getByRole('combobox',{name:'Information à vérifier'}).click();
+            await dialog.getByRole('option',{name:kind==='location'?'Station mal placée':'Prix incorrect',exact:true}).click();
             if(kind==='price'){
-                assert.equal(await dialog.getByLabel('Carburant').inputValue(),'SP95');
+                assert.equal(await dialog.locator('#reportFuel').inputValue(),'SP95');
                 await dialog.getByLabel('Prix constaté (€/L)').fill('1,789');
             }else{
-                assert.equal(await dialog.getByLabel('Carburant').isVisible(),false);
+                assert.equal(await dialog.locator('#reportFuelTrigger').isVisible(),false);
                 await dialog.locator('#reportLocationMap .leaflet-marker-icon').waitFor();
                 const mapBox=await dialog.locator('#reportLocationMap').boundingBox();
                 await dialog.locator('#reportLocationMap').click({position:{x:mapBox.width*.65,y:mapBox.height*.62}});

@@ -30,7 +30,7 @@ const origin=process.argv[2]||'http://127.0.0.1:8010',departure={lat:43.54,lon:5
    });
    await page.goto(origin,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!document.querySelector('.leaflet-control-zoom'));
    await page.evaluate(async()=>{fuelSelect.value=FuelMap.names.E10;fuelSelect.dispatchEvent(new Event('change'));await fetchHistory(1);});
-   await page.locator('.trip-open').click();await page.locator('.trip-form select').first().selectOption('20');
+   await page.locator('.trip-open').click();await page.getByRole('combobox',{name:'Rayon'}).click();await page.getByRole('option',{name:'20 km',exact:true}).click();
    await page.locator('.trip-submit').click();await page.locator('.trip-saving').waitFor();
    assert.deepEqual(calls,[1,2]);assert.equal(await page.locator('.trip-ranking').count(),2);
    assert.ok((await page.locator('.trip-ranking').allTextContents()).every(t=>!t.includes('Station 6')));

@@ -57,7 +57,8 @@ async function mockJourney(page, requests) {
             if(!live){
                 await page.getByText('Choisissez les communes, puis relancez la recherche.').waitFor();
                 assert.equal(requests.road.length,0);
-                await page.getByLabel('Commune de départ').selectOption({label:'Aix-en-Provence (13)'});
+                await page.getByRole('combobox',{name:'Commune de départ'}).click();
+                await page.getByRole('option',{name:'Aix-en-Provence (13)',exact:true}).click();
                 await submit.click();
                 const result=page.getByRole('button',{name:/Station vérifiée/});
                 await result.waitFor();

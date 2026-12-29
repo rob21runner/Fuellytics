@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f4f5f6"><title>Paramètres | Fuellytics</title>
-<link rel="stylesheet" href="/static/css/account.css?v=3"><link rel="stylesheet" href="/static/css/finalization.css?v=1">
+<link rel="stylesheet" href="/static/css/account.css?v=4"><link rel="stylesheet" href="/static/css/finalization.css?v=1">
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="/static/css/fuel-ui.css?v=1"><link rel="stylesheet" href="/static/css/settings.css?v=2">
 </head>
@@ -40,7 +40,7 @@
 <div class="settings-column">
 <section class="account-card purchase-card"><div class="purchase-heading"><h2>Fuellytics Sans Pub</h2><span id="accessBadge" class="access-badge">Vérification</span></div>
 <p class="account-price">2 € <small>une seule fois</small></p>
-<p>Retirez les publicités de la carte et des fiches stations sur trois appareils. Sans abonnement.</p>
+<p>Retirez les publicités sur ce navigateur ou appareil installé, définitivement. Un achat = un appareil. Sans abonnement ni création de compte.</p>
 <p id="paymentMode" class="account-note" hidden>Mode test : aucun achat réel.</p>
 <button id="buyAdFree" type="button" disabled>Retirer les pubs · 2 €</button>
 <p id="purchaseStatus" role="status">Vérification de votre accès.</p>
@@ -50,15 +50,26 @@
 <p>Ce lien est personnel, valable quinze minutes et utilisable une fois.</p><button id="activateMagic" type="button">Activer le sans publicité</button>
 <div id="replaceDevices"></div></section>
 <section class="account-card"><h2>Restaurer un achat</h2>
-<p>Utilisez l’adresse e-mail renseignée lors du paiement. Un lien sécurisé réactive l’accès après un changement de téléphone ou une réinstallation.</p>
-<form id="recoveryForm"><label for="recoveryEmail">Adresse e-mail</label>
+<p>En cas de changement d’appareil ou de suppression des cookies, créez un ticket d’assistance. Votre référence d’achat et votre adresse de paiement permettent au support de vérifier votre dossier, jamais d’activer l’accès directement.</p>
+<form id="recoveryForm"><label for="recoveryEmail">Adresse e-mail utilisée lors du paiement</label>
 <input id="recoveryEmail" name="email" type="email" autocomplete="email" maxlength="320" required>
-<button id="sendRecovery" type="submit" disabled>Recevoir un lien</button></form>
-<p id="recoveryStatus" role="status"></p></section>
-<section id="devicesSection" class="account-card" hidden><h2>Mes appareils</h2><p id="accountEmail"></p>
-<p id="verifyEmailNote" hidden>Confirmez votre adresse avec un lien de restauration pour gérer vos autres appareils.</p>
+<label for="recoveryReference">Référence d’achat (facultative)</label>
+<input id="recoveryReference" name="reference" type="text" maxlength="36" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off">
+<label for="recoveryDetails">Précision (facultative)</label>
+<input id="recoveryDetails" name="details" maxlength="500" placeholder="Changement de téléphone, cookies supprimés…">
+<p class="settings-muted">Ne saisissez aucune coordonnée bancaire ni aucun mot de passe.</p>
+<button id="sendRecovery" type="submit" disabled>Ouvrir un ticket</button></form>
+<p id="recoveryStatus" role="status"></p><div id="ticketIdentity" class="support-identity" hidden><small>Votre référence de ticket</small><div><code id="ticketId"></code><button type="button" id="copyTicketId">Copier</button></div></div>
+</section>
+<section class="account-card"><h2>Code de transfert</h2>
+<p>Après vérification, le support vous transmet un code personnel valable 24 h. Il ne fonctionne qu’une fois et désactive l’ancien appareil.</p>
+<form id="transferForm"><label for="transferCode">Code transmis par l’assistance</label>
+<input id="transferCode" type="password" maxlength="64" required autocomplete="off" spellcheck="false">
+<button id="transferSubmit" type="submit" class="settings-primary">Réactiver Sans Pub</button></form><p id="transferStatus" role="status"></p></section>
+<section id="devicesSection" class="account-card" hidden><h2>Mon appareil</h2><p id="accountEmail"></p>
+<p id="verifyEmailNote" hidden>Les achats historiques conservent leurs avantages d’origine.</p>
 <div id="devicesList"></div></section>
 </div>
 </div>
 <footer><a href="/about#privacy">Données personnelles</a> · <a href="/">Retour à Fuellytics</a></footer>
-</main><script src="/static/js/monetization.js?v=4"></script><script src="/static/js/base.js?v=0.3"></script><script src="/static/js/settings.js?v=1"></script><script src="/static/js/account.js?v=4"></script></body></html>
+</main><script src="/static/js/monetization.js?v=4"></script><script src="/static/js/base.js?v=0.3"></script><script src="/static/js/settings.js?v=1"></script><script src="/static/js/account.js?v=5"></script></body></html>

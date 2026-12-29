@@ -26,7 +26,7 @@ def test_setup_admin_readiness_and_support(database, monkeypatch, tmp_path):
     now = datetime.now(timezone.utc)
     with Session(database) as db:
         db.add(Purchase(id=str(uuid4()), request_key=str(uuid4()), browser_hash="hash-private", user_id=uid,
-                        status="paid", livemode=False, created_at=now, paid_at=now))
+                        status="paid", livemode=False, single_device=False, created_at=now, paid_at=now))
         db.add(Interaction(user_id=str(uuid4()), type="pageview", page="/", data={}, timestamp=now))
         db.commit()
 
