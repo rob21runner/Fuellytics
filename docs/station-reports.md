@@ -13,7 +13,7 @@ report only once. A repeated submission with the same identifier and content
 returns the original success result.
 
 Anonymous reports affect only the queue. An authenticated moderator explicitly reviews a comparison map and confirms a coordinate correction to update only the display latitude/longitude with provenance manual:community:<report-id>. The official coordinates, prices, stock and brand remain unchanged. The decision records the original coordinates and source, reviewer, timestamp and proposal. If the current display coordinates changed after submission, the application conflicts and the moderator must reject the stale proposal. Imports and automatic enrichment preserve manual positions.
-The app renders comments as plain text in the moderator's browser.
+The comparison dialog links to Google Maps Street View at the proposed coordinates (opens a new tab; no API key or embedded third-party requests). Availability and the exact camera position depend on Street View coverage. No moderation decision is made by opening it. The app renders comments as plain text in the moderator's browser.
 
 Reports are submitted to `POST /stations/{id}/reports`. Submissions and
 decisions require the configured origin in `PUBLIC_BASE_URL`. Each web worker

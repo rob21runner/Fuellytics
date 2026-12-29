@@ -62,7 +62,23 @@
 .review-location-dialog::backdrop {background:#162b2370;}
 .review-dialog-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;}
 .review-dialog-heading h2{margin:0;font-size:20px;}
-.review-dialog-heading button {width:44px;height:44px;border:1px solid var(--account-border);border-radius:50%;background:var(--account-surface);color:var(--account-ink);font-size:24px;}
+.review-dialog-heading #reviewLocationClose {
+    width:44px;height:44px;min-width:44px;min-height:44px;flex:0 0 44px;box-sizing:border-box;
+    display:grid;place-items:center;padding:0;line-height:1;border:1px solid var(--account-border);
+    border-radius:50%;background:var(--account-surface);color:var(--account-ink);cursor:pointer;
+}
+.review-dialog-heading #reviewLocationClose svg {display:block;flex:none;pointer-events:none;}
+.review-location-tools {display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin:10px 0;}
+.review-location-tools .account-note {margin:0;flex:1 1 200px;min-width:0;}
+.reports-admin .review-street-view {display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    min-height:44px;padding:8px 12px;box-sizing:border-box;border:1px solid var(--account-border);
+    border-radius:9px;color:var(--account-ink);background:var(--account-surface);font-size:13px;
+    font-weight:600;text-decoration:none;cursor:pointer;}
+.reports-admin .review-street-view:hover,.review-dialog-heading #reviewLocationClose:hover {border-color:#258a42;}
+.review-street-view svg {flex:none;}
+.review-new-tab {font-size:11px;font-weight:400;}
+.review-street-view:focus-visible,#reviewLocationClose:focus-visible {outline:2px solid #258a42;outline-offset:3px;}
+@media(max-width:480px){.review-location-tools .review-street-view{width:100%;}}
 .review-location-dialog input {width:20px;height:20px;accent-color:#258a42;}
 .review-location-dialog [hidden]{display:none;}
 .review-confirm {display:flex;gap:8px;align-items:center;margin:14px 0;font-size:14px;}

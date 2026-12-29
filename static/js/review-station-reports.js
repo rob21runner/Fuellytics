@@ -7,13 +7,25 @@
     const confirm = document.getElementById('reviewConfirm');
     const apply = document.getElementById('reviewApplyLocation');
     const mapClose = document.getElementById('reviewLocationClose');
+    const streetView = document.getElementById('reviewStreetView');
     let reviewMap = null, reviewedRow = null, applying = false;
     const coordinate = p => [p.lat, p.lon];
+    function streetViewUrl(p) {
+        if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lon) ||
+            Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180) return null;
+        const url = new URL('https://www.google.com/maps/@');
+        url.search = new URLSearchParams({api:'1', map_action:'pano', viewpoint:coordinate(p).join(',')});
+        return url.href;
+    }
 
     function compare(row, stationName) {
         reviewedRow = row;
         document.getElementById('reviewLocationStation').textContent = stationName;
         const old = row.state !== 'pending' ? (row.original_location || row.station) : row.station, suggested = row.proposed_location;
+        const href = streetViewUrl(suggested);
+        streetView.hidden = !href;
+        if (href) streetView.href = href;
+        else streetView.removeAttribute('href');
         const shift = L.latLng(coordinate(old)).distanceTo(coordinate(suggested));
         document.getElementById('reviewLocationDistance').textContent =
             'Déplacement : ' + Math.round(shift) + ' m · ' + suggested.lat.toFixed(6) + ', ' + suggested.lon.toFixed(6);
@@ -39,7 +51,10 @@
     confirm.addEventListener('change',()=>{apply.disabled=!confirm.checked || applying;});
     mapClose.addEventListener('click',()=>{if(!applying)mapDialog.close();});
     mapDialog.addEventListener('cancel',e=>{if(applying)e.preventDefault();});
-    mapDialog.addEventListener('close',()=>{reviewMap?.remove();reviewMap=null;reviewedRow=null;});
+    mapDialog.addEventListener('close',()=>{
+        reviewMap?.remove();reviewMap=null;reviewedRow=null;
+        streetView.hidden=true;streetView.removeAttribute('href');
+    });
     apply.addEventListener('click',async ()=>{
         if (!reviewedRow || !confirm.checked || applying) return;
         applying=true;apply.disabled=mapClose.disabled=true;mapStatus.textContent='Application…';
