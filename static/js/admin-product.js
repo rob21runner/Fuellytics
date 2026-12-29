@@ -54,7 +54,9 @@
             ranking('Villes recherchées', data.city_searches.map(row =>
                 [row.department && row.department !== row.name ? row.name + ' · ' + row.department : row.name, row.count])),
             metrics('Affichage publicitaire', [
-                ['Au démarrage', data.ad_impressions.splash], ['Dans les fiches', data.ad_impressions.station]
+                ['Impressions au démarrage', data.ad_impressions.splash], ['Impressions dans les fiches', data.ad_impressions.station],
+                ['Clics au démarrage', data.ad_clicks?.splash ?? '—'], ['Clics dans les fiches', data.ad_clicks?.station ?? '—'],
+                ['Recettes publicitaires', 'Non connectées']
             ]),
             metrics('Achat Sans Pub', [
                 ['Ouvertures de Stripe', data.checkout_starts.live], ['Paiements confirmés', data.paid_purchases.live],

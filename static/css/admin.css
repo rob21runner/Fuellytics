@@ -151,3 +151,5 @@ tr:last-child td{border-bottom:0}
 @media(max-width:350px){.admin-header{flex-wrap:wrap}.admin-header .button{margin-left:auto}.kpi strong{font-size:24px}.card{padding:11px}.detail-list>div{grid-template-columns:1fr;gap:2px}.detail-list dd{text-align:left}.admin-nav a{font-size:9px}}
 @media(prefers-color-scheme:dark){body.admin-page{--admin-good:#b0e8ba;--admin-alert:#ffd392;--admin-bad:#ffb4b4;--admin-soft:#31513d;--admin-warn:#58462b;--admin-error:#51353a;--admin-chart-blue:#8ad1dd;--admin-chart-green:#76c982;--admin-chart-gray:#a2b8bb}.card{box-shadow:none}.geo-ring::before{background:var(--fuel-surface)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.meter i{transition:none}[aria-busy=true] .loading-value,[aria-busy=true] .chart-area,[aria-busy=true] .geo-permissions,.admin-skeleton{animation:none}}
+
+@media (min-width:641px) and (max-width:930px){.admin-sidebar{grid-template-columns:1fr}.admin-nav{justify-content:flex-start;flex-wrap:wrap}.admin-nav a{flex:1;min-width:100px}}

@@ -17,7 +17,9 @@ from db import get_db
 import billing
 from fuel_data import utc
 from models import Purchase, UserAccount, Device, MagicLink
-from monetization import DEVICE_COOKIE, CHECKOUT_COOKIE, CONSENT_COOKIE, CONSENT_SECONDS, public_url, settings, mail_ready, campaign, consent_value, analytics_allowed
+from monetization import DEVICE_COOKIE, CHECKOUT_COOKIE, CONSENT_COOKIE, CONSENT_SECONDS, public_url, settings, mail_ready, consent_value, analytics_allowed
+
+from advertising import campaign
 
 router=APIRouter(tags=['account'])
 
@@ -63,8 +65,8 @@ def status(request,db):
     who=current(request,db)
     cfg=settings()
     return dict(ad_free=bool(who and who['ad_free']),checkout_ready=cfg['ready'],recovery_ready=mail_ready(),
-        payment_mode=cfg['mode'],price_cents=200,currency='eur',campaign=None if who and who['ad_free'] else campaign(),
-        analytics=analytics_allowed(request),account=None if not who else dict(email=who['user'].email,
+        payment_mode=cfg['mode'],price_cents=200,currency='eur',campaign=None if who and who['ad_free'] else campaign(db),
+        analytics=analytics_allowed(request),account=None if not who else dict(email=who['user'].email, support_reference=who['user'].id,
         email_verified=who['device'].email_verified,current_device_id=who['device'].id,
         devices=[billing.device_view(d) for d in billing.active_devices(db,who['user'].id)] if who['device'].email_verified else [billing.device_view(who['device'])]))
 
@@ -97,7 +99,7 @@ def privacy_preferences(data:PrivacyInput,request:Request,response:Response):
 def ad_banner(request:Request,response:Response,db:Session=Depends(get_db)):
     private(response)
     who=current(request,db)
-    value=None if who and who['ad_free'] else campaign()
+    value=None if who and who['ad_free'] else campaign(db)
     if value is None:return Response(status_code=204,headers=dict(response.headers))
     return value
 

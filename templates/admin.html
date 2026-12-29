@@ -10,7 +10,8 @@
   <link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/leaflet.css">
   <link rel="stylesheet" href="/static/css/finalization.css?v=1">
   <link rel="stylesheet" href="/static/css/fuel-ui.css?v=1">
-  <link rel="stylesheet" href="/static/css/admin.css?v=3">
+  <link rel="stylesheet" href="/static/css/admin.css?v=4">
+  <link rel="stylesheet" href="/static/css/admin-setup.css?v=1">
 </head>
 <body class="fuel-ui admin-page">
 <a class="skip-link" href="#adminMain">Aller au contenu</a>
@@ -25,6 +26,9 @@
       <a href="#audience"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20V12M10 20V8M16 20V4M22 20H2"/></svg><span>Audience</span></a>
       <a href="#usage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 16l5-6 4 3 8-9M15 4h5v5M3 21h18"/></svg><span>Usage & revenus</span></a>
       <a href="/admin/reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 21V4m0 1c5-4 9 4 15 0v12c-6 4-10-4-15 0"/></svg><span>Signalements</span><span id="navPending" class="nav-badge" hidden></span></a>
+      <a href="#setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg><span>Configuration & revenus</span></a>
+      <a href="/admin/advertising"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 13V9l14-4v12l-14-4Zm3 1 2 6h3l-2-5M20 9v4"/></svg><span>Publicités</span></a>
+      <a href="/admin/moderators"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M18 7v6m-3-3h6"/></svg><span>Modérateurs</span></a>
     </nav>
     <div class="sidebar-footer"><a class="admin-link" href="/">Retour au site <span aria-hidden="true">↗</span></a><p>Fuellytics · Administration</p></div>
   </aside>
@@ -52,7 +56,7 @@
             <div class="card-header"><div><p class="eyebrow">MODÉRATION</p><h3>Signalements de stations</h3></div><span class="status-chip" id="reportChip">En attente</span></div>
             <div class="report-highlight"><strong id="pendingCount" class="loading-value">—</strong><span>à traiter</span></div>
             <div id="reportBreakdown" class="report-breakdown" aria-label="Signalements en attente par type"></div>
-            <p id="reportHistory" class="muted">Les contributions sont validées par un administrateur.</p>
+            <p id="reportHistory" class="muted">Les contributions sont validées par un modérateur.</p>
             <a class="button primary-button" href="/admin/reports">Ouvrir la file de modération <span aria-hidden="true">→</span></a>
           </article>
           <article class="card sync-card">
@@ -70,7 +74,7 @@
       </div>
     </section>
     <section class="admin-section" id="audience" aria-labelledby="audienceHeading">
-      <div class="section-title"><div><h2 id="audienceHeading">Audience</h2><p>Statistiques des visiteurs ayant autorisé la mesure.</p></div></div>
+      <div class="section-title"><div><h2 id="audienceHeading">Audience</h2><p>Mesure facultative. Ce ne sont pas les chiffres de fréquentation totale.</p></div></div>
       <div class="card period-controls" aria-label="Période d’analyse">
         <div class="range-buttons" role="group" aria-label="Durée">
           <button type="button" data-range="7" aria-pressed="true">7 jours</button><button type="button" data-range="30" aria-pressed="false">30 jours</button><button type="button" data-range="90" aria-pressed="false">90 jours</button><button type="button" data-range="365" aria-pressed="false">1 an</button>
@@ -101,7 +105,7 @@
             <div id="geolocPie" class="geo-permissions"></div>
           </article>
           <article class="card" id="mapBox">
-            <div class="card-header"><div><h3>Zones visitées</h3><p class="muted">Événements agrégés par région, sans points individuels</p></div></div>
+            <div class="card-header"><div><h3>Zones visitées (ancien historique)</h3><p class="muted">La V2 ne collecte pas de coordonnées GPS. Les anciennes données ne sont pas mélangées.</p></div></div>
             <div class="visit-map-container"><div id="visitMap" aria-label="Carte des régions visitées"></div><p id="mapStatus" class="map-status" role="status"></p></div>
             <div class="map-key"><span>Moins de visites</span><i></i><span>Plus de visites</span></div>
           </article>
@@ -119,11 +123,38 @@
       <button type="button" id="productRetry" class="button" hidden>Réessayer</button>
       <div id="productStats" aria-busy="true"></div>
     </section>
+    <section class="admin-section" id="setup" aria-labelledby="setupHeading">
+      <div class="section-title"><div><h2 id="setupHeading">Configuration & monétisation</h2><p>Vérifiez les services avant d’accepter de vrais paiements.</p></div><button id="setupRefresh" class="button" type="button">Actualiser la configuration</button></div>
+      <p class="muted" id="setupStatus" role="status">Chargement…</p>
+      <div id="setupData" class="setup-grid" aria-busy="true">
+        <article class="card"><h3>Sans Pub · 2 € une fois</h3>
+          <dl class="detail-list"><div><dt>Mode</dt><dd id="setupMode">—</dd></div><div><dt>Stripe</dt><dd id="setupCheckout">—</dd></div><div><dt>Restauration e-mail</dt><dd id="setupRecovery">—</dd></div></dl>
+          <ul id="setupChecks" class="setup-checks"></ul>
+          <p class="muted">Les valeurs sensibles restent dans les variables d’environnement de RobCore.</p>
+          <ol class="setup-guide"><li>Dans le <a href="https://dashboard.stripe.com/test/dashboard" target="_blank" rel="noopener noreferrer">Dashboard Stripe (test)</a>, récupérez votre clé secrète de test.</li><li>Dans Workbench → Webhooks, créez un endpoint avec cette adresse :</li></ol>
+          <div class="setup-url"><code id="setupWebhook">—</code><button class="button" id="copyWebhook" type="button">Copier</button></div>
+          <p class="muted">Événements : checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded.</p>
+          <ol class="setup-guide" start="3"><li>Enregistrez la clé et le secret de signature dans <a href="https://robcore.robcorp.net" target="_blank" rel="noopener noreferrer">RobCore</a> → Fuellytics V2 → Variables. Configurez le relais SMTP.</li><li>Redémarrez la V2, testez un paiement et sa restauration sur un second appareil. Ne passez en production qu’après validation.</li></ol>
+        </article>
+        <article class="card"><h3>Recettes et droits</h3><p class="muted">Totaux depuis le démarrage, uniquement dans le mode Stripe sélectionné. Montants bruts hors frais, taxes et remboursements partiels.</p>
+          <dl class="detail-list"><div><dt>Achats payés non intégralement remboursés</dt><dd id="setupPaid">—</dd></div><div><dt>Montant brut correspondant</dt><dd id="setupRevenue">—</dd></div><div><dt>Remboursements intégraux</dt><dd id="setupRefunded">—</dd></div><div><dt>Droits actifs</dt><dd id="setupEntitlements">—</dd></div><div><dt>Appareils actifs</dt><dd id="setupDevices">—</dd></div><div><dt>Demandes en attente</dt><dd id="setupPending">—</dd></div><div><dt>Dernier webhook reçu (tous modes)</dt><dd id="setupEvent">—</dd></div></dl>
+          <a class="button" href="/admin/advertising">Gérer les publicités</a>
+        </article>
+        <article class="card"><h3>Origine des statistiques</h3><p id="setupAudienceNote" class="muted"></p><dl class="detail-list"><div><dt>Événements en base V2</dt><dd id="setupEvents">—</dd></div><div><dt>Premier événement</dt><dd id="setupFirst">—</dd></div><div><dt>Dernier événement</dt><dd id="setupLast">—</dd></div></dl>
+          <h3>Historique V1 (distinct)</h3><p id="legacySummary" class="muted">Chargement…</p><p class="muted">Le résumé agrégé ne contient ni identifiant personnel, ni coordonnées GPS. Les visiteurs V1 et V2 ne sont jamais additionnés.</p>
+        </article>
+        <article class="card"><h3>Assistance Sans Pub</h3><p class="muted">Demandez au client la référence de support affichée dans ses paramètres. Elle ne permet jamais d'activer un achat.</p>
+          <form id="supportSearch"><label for="supportReference">Référence de support</label><input id="supportReference" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" required maxlength="36" autocomplete="off" spellcheck="false"><button class="button primary-button" id="supportSubmit" type="submit">Rechercher l’achat</button></form>
+          <div id="supportResult" class="muted" role="status"></div>
+        </article>
+      </div>
+    </section>
     <footer class="admin-footer"><p>Les données affichées sont des estimations fondées sur les événements enregistrés et les sources disponibles. Aucun paiement ne peut être modifié depuis ce tableau.</p><a href="/">Retour à Fuellytics ↗</a></footer>
   </main>
 </div>
 <script src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="/static/js/admin-product.js?v=2"></script>
-<script src="/static/js/admin.js?v=3"></script>
+<script src="/static/js/admin-product.js?v=3"></script>
+<script src="/static/js/admin.js?v=4"></script>
+<script src="/static/js/admin-setup.js?v=1"></script>
 </body>
 </html>

@@ -211,7 +211,8 @@ const records = [
       assert.ok(await page.locator('#historyBox').evaluate(el=>el.hidden));
       await page.locator('#showFilters').click();
       await page.getByLabel('Ouvertes maintenant',{exact:true}).check();
-      await page.getByLabel('Service sur place',{exact:true}).selectOption('lavage');
+      await page.getByRole('combobox',{name:'Service sur place'}).click();
+      await page.getByRole('option',{name:'Lavage',exact:true}).click();
       assert.equal(await page.locator('#stationServiceHint').isVisible(),true);
       assert.ok(await page.locator('#stationFilters').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1));
       await page.screenshot({path:`.private/map-filters-${viewport.width}.png`});

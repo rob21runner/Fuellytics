@@ -11,7 +11,7 @@ from public_pages import metadata, indexing_enabled, map_config, apply_public_ch
 from dotenv import load_dotenv
 load_dotenv(dotenv_path="./.env")
 
-from routes import stations, track, admin, recap, trips, account, cities, reports, push, sharing
+from routes import stations, track, admin, recap, trips, account, cities, reports, push, sharing, admin_setup, advertising
 from db import engine, get_db
 from sqlalchemy.orm import Session
 from logger import log_status, log_info_start, log_error
@@ -51,6 +51,9 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(stations.router)
 app.include_router(track.router)
 app.include_router(admin.router)
+app.include_router(admin.page_router)
+app.include_router(admin_setup.router)
+app.include_router(advertising.router)
 app.include_router(recap.router)
 app.include_router(trips.router)
 app.include_router(account.router)
@@ -73,9 +76,10 @@ async def favicon():
 def root(request:Request,response:Response,db:Session=Depends(get_db)):
     import json
     import billing
-    from monetization import DEVICE_COOKIE, campaign
+    from monetization import DEVICE_COOKIE
+    from advertising import campaign
     who=billing.identity(db,request.cookies.get(DEVICE_COOKIE))
-    value=dict(ad_free=bool(who and who['ad_free']),campaign=None if who and who['ad_free'] else campaign())
+    value=dict(ad_free=bool(who and who['ad_free']),campaign=None if who and who['ad_free'] else campaign(db))
     bootstrap='<script id="monetizationBootstrap" type="application/json">'+json.dumps(value).replace('<','\\u003c')+'</script>'
     account.private(response)
     return render_public_template("index.html","/").replace("<!-- MONETIZATION_BOOTSTRAP -->",bootstrap)

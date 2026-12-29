@@ -671,10 +671,98 @@ function syncFilterButton() {
     (filtersButton.querySelector('span')||filtersButton).textContent = count ? `Filtres (${count})` : 'Filtres';
     filtersButton.dataset.filtered = String(count > 0);
 }
+// A select-only combobox uses the same visual language as the fuel picker.
+const servicePicker=document.getElementById('stationServicePicker');
+const serviceTrigger=document.getElementById('stationServiceTrigger');
+const serviceMenu=document.getElementById('stationServiceMenu');
+const serviceOptions=[...serviceFilter.options];
+const serviceValue=document.getElementById('stationServiceValue');
+const hasServicePopover=typeof serviceMenu.showPopover==='function';
+if(hasServicePopover)serviceMenu.setAttribute('popover','manual');
+let activeServiceIndex=0,typedService='',typedServiceTimer;
+function placeServiceMenu() {
+    if(serviceMenu.hidden||!hasServicePopover)return;
+    const rect=serviceTrigger.getBoundingClientRect();
+    const viewport=window.visualViewport;
+    const top=viewport?.offsetTop||0,bottom=top+(viewport?.height||innerHeight);
+    const above=Math.max(0,rect.top-top-14),below=Math.max(0,bottom-rect.bottom-14);
+    const opensAbove=below<serviceOptions.length*44+12&&above>below;
+    serviceMenu.classList.toggle('opens-above',opensAbove);
+    serviceMenu.style.left=rect.left+'px';
+    serviceMenu.style.width=rect.width+'px';
+    serviceMenu.style.maxHeight=Math.max(48,opensAbove?above:below)+'px';
+    serviceMenu.style.top=opensAbove?'auto':(rect.bottom+6)+'px';
+    serviceMenu.style.bottom=opensAbove?(innerHeight-rect.top+6)+'px':'auto';
+}
+function highlightService(index) {
+    activeServiceIndex=(index+serviceOptions.length)%serviceOptions.length;
+    [...serviceMenu.children].forEach((option,i)=>option.classList.toggle('is-active',i===activeServiceIndex));
+    const option=serviceMenu.children[activeServiceIndex];
+    serviceTrigger.setAttribute('aria-activedescendant',option.id);
+    // Scroll only the popup, not the underlying map/dialog.
+    const delta=option.offsetTop-serviceMenu.scrollTop;
+    if(delta<0)serviceMenu.scrollTop=option.offsetTop;
+    else if(delta+option.offsetHeight>serviceMenu.clientHeight)serviceMenu.scrollTop=option.offsetTop+option.offsetHeight-serviceMenu.clientHeight;
+}
+function openServiceMenu(open) {
+    if(open===!serviceMenu.hidden)return;
+    serviceTrigger.setAttribute('aria-expanded',String(open));
+    if(open){
+        serviceMenu.hidden=false;
+        if(hasServicePopover)serviceMenu.showPopover();
+        placeServiceMenu();
+        highlightService(Math.max(0,serviceFilter.selectedIndex));
+    }else{
+        if(hasServicePopover&&serviceMenu.matches(':popover-open'))serviceMenu.hidePopover();
+        serviceMenu.hidden=true;
+        serviceTrigger.removeAttribute('aria-activedescendant');
+        clearTimeout(typedServiceTimer);typedService='';
+    }
+}
 function syncServiceHint() {
+    serviceValue.textContent=serviceFilter.selectedOptions[0]?.textContent||'Tous les services';
+    [...serviceMenu.children].forEach((option,i)=>option.setAttribute('aria-selected',String(serviceOptions[i].selected)));
     document.getElementById('stationServiceHint').hidden = !serviceFilter.value;
 }
+function chooseService(index) {
+    serviceFilter.value=serviceOptions[index].value;
+    serviceFilter.dispatchEvent(new Event('change'));
+    openServiceMenu(false);
+    serviceTrigger.focus({preventScroll:true});
+}
+serviceOptions.forEach((option,index)=>{
+    const button=element('button','service-option',option.textContent);
+    button.type='button';button.id='station-service-option-'+index;button.tabIndex=-1;
+    button.setAttribute('role','option');button.setAttribute('aria-selected','false');
+    button.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse')event.preventDefault();});
+    button.addEventListener('click',()=>chooseService(index));
+    serviceMenu.append(button);
+});
+serviceTrigger.addEventListener('click',()=>openServiceMenu(serviceMenu.hidden));
+servicePicker.addEventListener('keydown',event=>{
+    if(event.key==='Tab'){openServiceMenu(false);return;}
+    if(event.key==='Escape'&&!serviceMenu.hidden){event.stopPropagation();event.preventDefault();openServiceMenu(false);return;}
+    if(['ArrowDown','ArrowUp','Home','End','Enter',' '].includes(event.key)){
+        event.preventDefault();event.stopPropagation();
+        if(serviceMenu.hidden){openServiceMenu(true);return;}
+        if(event.key==='Enter'||event.key===' '){chooseService(activeServiceIndex);return;}
+        highlightService(event.key==='Home'?0:event.key==='End'?serviceOptions.length-1:activeServiceIndex+(event.key==='ArrowDown'?1:-1));
+    }else if(event.key.length===1&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+        event.preventDefault();if(serviceMenu.hidden)openServiceMenu(true);
+        clearTimeout(typedServiceTimer);typedService+=event.key.toLocaleLowerCase('fr');typedServiceTimer=setTimeout(()=>typedService='',600);
+        const index=serviceOptions.findIndex(option=>option.textContent.toLocaleLowerCase('fr').startsWith(typedService));
+        if(index>=0)highlightService(index);
+    }
+});
+document.addEventListener('pointerdown',event=>{if(!servicePicker.contains(event.target))openServiceMenu(false);});
+servicePicker.addEventListener('focusout',event=>{if(!servicePicker.contains(event.relatedTarget))openServiceMenu(false);});
+filtersDialog.addEventListener('close',()=>openServiceMenu(false));
+filtersDialog.addEventListener('scroll',placeServiceMenu,{passive:true});
+window.addEventListener('resize',placeServiceMenu);
+window.visualViewport?.addEventListener('resize',placeServiceMenu);
+window.visualViewport?.addEventListener('scroll',placeServiceMenu);
 syncFilterButton();
+syncServiceHint();
 serviceFilter.addEventListener('change',syncServiceHint);
 filtersButton.addEventListener('click',() => {
     ruptureFilter.checked = stationFilters.hideRuptures;

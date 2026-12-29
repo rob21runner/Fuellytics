@@ -9,7 +9,7 @@
 	<link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/leaflet.css">
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 	<link rel="stylesheet" href="/static/css/style.css?v=0.1">
-	<link rel="stylesheet" href="/static/css/map.css?v=36">
+	<link rel="stylesheet" href="/static/css/map.css?v=37">
     <link rel="stylesheet" href="/static/css/favorites.css?v=3">
     <link rel="stylesheet" href="/static/css/route-search.css?v=1">
     <link rel="stylesheet" href="/static/css/station-reports.css?v=2">
@@ -115,6 +115,7 @@
         <button id="showFilters" type="button" class="favorites-launch" aria-haspopup="dialog"><svg class="mobile-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span>Filtres</span></button>
         <button id="showFavorites" type="button" class="favorites-launch" aria-haspopup="dialog"><svg class="mobile-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/></svg><span>Favoris</span></button>
         <button id="showRoute" type="button" class="favorites-launch" aria-haspopup="dialog" aria-label="Stations sur mon trajet"><svg class="mobile-action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h9a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h9"/></svg><span>Trajet</span></button>
+        <a id="showSettings" href="/account" class="favorites-launch"><svg class="mobile-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--map-surface)"/><circle cx="16" cy="12" r="2" fill="var(--map-surface)"/><circle cx="10" cy="18" r="2" fill="var(--map-surface)"/></svg><span>Paramètres</span></a>
         <a id="installFuellytics" href="/about#installation" class="favorites-launch" aria-haspopup="dialog"><svg class="mobile-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>Installer</span></a>
     </div>
     </div>
@@ -150,8 +151,14 @@
     <form id="stationFiltersForm" class="map-filter-form">
         <label class="rupture-option"><input id="hideRuptures" type="checkbox" checked> Masquer les ruptures</label>
         <label class="rupture-option"><input id="openNow" type="checkbox"> Ouvertes maintenant</label>
-        <label for="stationService">Service sur place</label>
-        <select id="stationService">
+        <label id="stationServiceLabel" for="stationServiceTrigger">Service sur place</label>
+        <div id="stationServicePicker" class="service-picker">
+            <button id="stationServiceTrigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="stationServiceMenu" aria-labelledby="stationServiceLabel" aria-describedby="stationServiceValue">
+                <span id="stationServiceValue">Tous les services</span>
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div id="stationServiceMenu" role="listbox" aria-labelledby="stationServiceLabel" hidden></div>
+        <select id="stationService" hidden tabindex="-1" aria-hidden="true">
             <option value="">Tous les services</option>
             <option value="lavage">Lavage</option>
             <option value="gonflage">Gonflage des pneus</option>
@@ -160,6 +167,7 @@
             <option value="toilettes">Toilettes</option>
             <option value="douches">Douches</option>
         </select>
+        </div>
         <p id="stationFiltersHint" class="favorites-note">Les stations aux horaires inconnus sont écartées avec « Ouvertes maintenant ».</p>
         <p id="stationServiceHint" class="favorites-note" hidden>Les horaires du service peuvent différer de ceux de la station.</p>
         <div class="map-filter-actions">
@@ -261,7 +269,7 @@
 </div>
 
 <!-- MONETIZATION_BOOTSTRAP -->
-<script src="/static/js/monetization.js?v=3"></script>
+<script src="/static/js/monetization.js?v=4"></script>
 <script src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
 <script src="/static/js/base.js?v=0.3"></script>
 <script src="/static/js/map-utils.js?v=21"></script>
@@ -274,6 +282,6 @@
 <script src="/static/js/station-reports.js?v=2"></script>
 <script src="/static/js/station-share.js?v=1"></script>
 <script src="/static/js/map-provider.js?v=2"></script>
-<script src="/static/js/map.js?v=41"></script>
+<script src="/static/js/map.js?v=42"></script>
 </body>
 </html>

@@ -32,6 +32,7 @@ def test_new_product_events_respect_consent_and_store_only_allowed_fields(databa
         ("comparisonResult", {"result": "road", "departure": [48, 2]}, {"result": "road"}),
         ("citySearch", {"city": "paris", "query": "75001"}, {"city": "paris"}),
         ("adImpression", {"placement": "station", "sponsor": "Example"}, {"placement": "station"}),
+        ("adClick", {"placement": "station", "sponsor": "Example", "url": "https://example.test"}, {"placement": "station"}),
         ("checkoutStart", {"mode": "test", "email": "test@example.test"}, {"mode": "test"}),
     ]
     for kind, raw, _ in valid_events:
@@ -41,6 +42,7 @@ def test_new_product_events_respect_consent_and_store_only_allowed_fields(databa
         ("comparisonResult", {"result": "GPS:48.2,2.1"}),
         ("citySearch", {"city": "personal-address-unknown"}),
         ("adImpression", {"placement": "third-party"}),
+        ("adClick", {"placement": "third-party"}),
         ("checkoutStart", {"mode": "unvalidated"}),
     ]:
         assert client.post("/track/", json=event_payload(kind, user, **data)).status_code == 422
@@ -73,6 +75,7 @@ def test_admin_product_is_aggregated_and_navigation_matches_open_by_visitor_and_
         ("citySearch", b, {"city": "paris"}, t),
         ("fuelChange", a, {"fuel": "SP95"}, t),
         ("adImpression", a, {"placement": "station"}, t),
+        ("adClick", a, {"placement": "station"}, t),
         ("checkoutStart", a, {"mode": "test"}, t),
     ]
     with Session(database) as db:
@@ -92,7 +95,7 @@ def test_admin_product_is_aggregated_and_navigation_matches_open_by_visitor_and_
         "comparison_starts": 1, "comparison_results": {"road": 1},
         "fuel_selections": [{"fuel": "SP95", "count": 1}],
         "city_searches": [{"name": "Paris", "department": "Paris", "count": 1}],
-        "ad_impressions": {"splash": 0, "station": 1}, "checkout_starts": {"live": 0, "test": 1},
+        "ad_impressions": {"splash": 0, "station": 1}, "ad_clicks": {"splash": 0, "station": 1}, "checkout_starts": {"live": 0, "test": 1},
         "paid_purchases": {"live": 0, "test": 1},
     }
     assert client.get("/api/admin/product?from=2024-01-01&to=2026-01-01", auth=ADMIN).status_code == 422

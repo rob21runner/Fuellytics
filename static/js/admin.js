@@ -249,7 +249,7 @@ async function renderVisitMap(data,signal) {
         // Local vector boundaries only: no tile provider receives visitor data.
         map.attributionControl.setPrefix(false); map.attributionControl.addAttribution('Contours de régions');
         map.fitBounds([[41.2,-5.3],[51.3,9.7]],{padding:[5,5],animate:false,maxZoom:6});
-        $('mapStatus').textContent=max?'':'Aucune zone visitée enregistrée.';
+        $('mapStatus').textContent=max?'':'Aucune coordonnée enregistrée. La V2 ne les collecte pas.';
     }catch{if(!signal.aborted)$('mapStatus').textContent='Carte momentanément indisponible.';}
 }
 function resetAudience(){
@@ -287,7 +287,7 @@ $('refreshAll').addEventListener('click',()=>{loadOperations();loadAdminData();}
 $('operationsRetry').addEventListener('click',loadOperations);
 $('audienceRetry').addEventListener('click',loadAdminData);
 function updateNav(){
-    const hash=['#pilotage','#audience','#usage'].includes(location.hash)?location.hash:'#pilotage';
+    const hash=['#pilotage','#audience','#usage','#setup'].includes(location.hash)?location.hash:'#pilotage';
     document.querySelectorAll('.admin-nav a[href^="#"]').forEach(a=>{if(a.getAttribute('href')===hash)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});
 }
 window.addEventListener('hashchange',updateNav);updateNav();

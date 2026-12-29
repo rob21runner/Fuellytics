@@ -18,6 +18,9 @@
     async function load(){
         const state=await api('/monetization/status');
         paymentMode=state.payment_mode;
+        $('accessBadge').textContent=state.ad_free?'Sans Pub actif':'Version gratuite';$('accessBadge').dataset.active=String(state.ad_free);
+        $('supportIdentity').hidden=!state.account?.support_reference;
+        $('supportId').textContent=state.account?.support_reference||'';
         $('buyAdFree').hidden=state.ad_free;$('buyAdFree').disabled=!state.checkout_ready;
         $('paymentMode').hidden=state.payment_mode!=='test'||!state.checkout_ready;
         $('purchaseStatus').textContent=state.ad_free?'Sans publicité activé sur cet appareil.':state.checkout_ready?'Paiement sécurisé · achat unique, sans abonnement.':'L’achat n’est pas encore disponible.';
@@ -34,6 +37,7 @@
         }
         return state;
     }
+    $('copySupportId').onclick=async()=>{try{await navigator.clipboard.writeText($('supportId').textContent);$('purchaseStatus').textContent='Référence copiée.';}catch{$('purchaseStatus').textContent='Copiez la référence affichée.';}};
     $('buyAdFree').onclick=async()=>{
         $('buyAdFree').disabled=true;
         try{

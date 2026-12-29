@@ -1,0 +1,33 @@
+/* Individual moderator access management, matching the administration. */
+.team-main{margin:0 auto}
+.team-grid{display:grid;grid-template-columns:minmax(0, .8fr) minmax(0,1.2fr);gap:14px;align-items:start}
+.team-grid h2,.team-dialog h2{font-size:18px;line-height:1.25}
+.team-description{margin:12px 0 18px}
+#teamForm{display:grid;gap:8px}
+#teamForm label,#teamCredential label{font-size:13px;font-weight:650}
+#teamForm input,#teamPassword{box-sizing:border-box;width:100%;min-height:44px;background:var(--fuel-field);color:var(--fuel-ink);border:1px solid var(--fuel-border);border-radius:9px;font:inherit;padding:10px 12px}
+#teamForm input:focus-visible,#teamPassword:focus-visible{outline:2px solid var(--fuel-accent);outline-offset:2px}
+#teamForm button{margin-top:8px;justify-self:start}
+.team-help{margin-top:20px}
+.team-link{font-weight:650;color:var(--fuel-accent);overflow-wrap:anywhere}
+#teamStatus:not(:empty){font-size:13px;line-height:1.4;padding-bottom:12px;color:var(--fuel-muted)}
+.team-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--fuel-border);padding:14px 0}
+.team-row:first-child{border-top:none;padding-top:0}
+.team-row:last-child{padding-bottom:0}
+.team-row-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.team-row strong{font-size:14px;overflow-wrap:anywhere}
+.team-row p{font-size:12px;color:var(--fuel-muted);line-height:1.5;margin-top:3px}
+.team-row-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.team-row-actions .button{font-size:12px;padding:8px 10px}
+.team-danger{color:var(--admin-bad)}
+.team-dialog{max-width:min(440px,calc(100vw - 24px));width:100%;border:1px solid var(--fuel-border);border-radius:16px;padding:20px;background:var(--fuel-surface);color:var(--fuel-ink);box-shadow:0 12px 40px #0004}
+.team-dialog::backdrop{background:#14292f88}
+.team-dialog-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.team-close{padding:0;width:44px;height:44px;flex-shrink:0}
+.team-close svg{width:18px;height:18px}
+#teamCredential{display:grid;gap:8px;margin-top:16px}
+#teamPassword{font-family:ui-monospace,monospace;font-size:13px}
+#teamDialogActions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
+#teamCopyStatus{min-height:20px}
+@media(max-width:800px){.team-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.team-row{flex-direction:column;align-items:flex-start}.team-row-actions{justify-content:flex-start}.team-row-actions .button{min-height:44px}.team-grid{gap:9px}}

@@ -1,6 +1,8 @@
 from alembic import context
 from db import engine, Base
 import models
+import moderator_accounts
+import advertising_models
 
 if context.is_offline_mode():
     context.configure(url=engine.url, target_metadata=Base.metadata, literal_binds=True)

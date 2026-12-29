@@ -8,10 +8,14 @@ advertiser was invented. No real payment, email or ad campaign was created.
 ## Advertising and privacy
 
 Only first-party contextual sponsorship is supported. There are no advertising
-SDKs, tracking pixels, personalized targeting, impression IDs or click counters.
-Optional creative images must be local paths under `/static/ads/`; campaigns
-cannot inject HTML/JavaScript or load third-party images. External sponsored
-links are HTTPS, have no referrer and use `sponsored noopener noreferrer`.
+SDKs, tracking pixels, personalized targeting or impression IDs. Optional
+consent-gated audience metrics record aggregate impressions and clicks, not
+billable events or revenue. The administration page `/admin/advertising` edits
+a sponsored campaign and accepts bounded, locally served PNG uploads or paths
+under `/static/ads/`. The saved override takes precedence over environment
+configuration, including when disabled. Campaigns cannot inject HTML/JavaScript
+or load third-party images. External sponsored links are HTTPS, have no referrer
+and use `sponsored noopener noreferrer`. See [advertising administration](advertising-admin.md).
 
 The two placements are the bottom of the loading splash and the bottom of a
 station's scrollable content, after useful information and sources. Their fixed

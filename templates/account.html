@@ -1,24 +1,56 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
-<meta name="referrer" content="no-referrer"><title>Fuellytics Sans Pub</title>
-<link rel="stylesheet" href="/static/css/account.css?v=2"><link rel="stylesheet" href="/static/css/finalization.css?v=1">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f4f5f6"><title>Paramètres | Fuellytics</title>
+<link rel="stylesheet" href="/static/css/account.css?v=3"><link rel="stylesheet" href="/static/css/finalization.css?v=1">
 <meta name="robots" content="noindex,nofollow">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/css/fuel-ui.css?v=1">
+<link rel="stylesheet" href="/static/css/fuel-ui.css?v=1"><link rel="stylesheet" href="/static/css/settings.css?v=2">
 </head>
-<body class="account-page fuel-ui"><!-- FUEL_PUBLIC_HEADER --><main class="account-shell">
+<body class="account-page fuel-ui"><!-- FUEL_PUBLIC_HEADER --><main class="account-shell settings-shell">
 <a href="/" class="back-map">← Retour à la carte</a>
-<section class="account-card"><h1>Fuellytics Sans Pub</h1>
+<header class="settings-intro"><div><p class="settings-eyebrow">MON ESPACE</p><h1>Paramètres</h1><p>Votre véhicule, vos préférences et votre accès Sans Pub.</p></div></header>
+<div class="settings-layout">
+<div class="settings-column">
+<section class="account-card"><h2>Mon véhicule</h2><p class="settings-muted">Enregistré sur ce navigateur, sans compte.</p>
+<form id="vehicleSettings">
+<fieldset><legend>Carburant préféré</legend><div class="settings-segments fuel-segments">
+<label><input name="preferredFuel" type="radio" value="E10"><span>E10</span></label>
+<label><input name="preferredFuel" type="radio" value="SP95"><span>SP95</span></label>
+<label><input name="preferredFuel" type="radio" value="SP98"><span>SP98</span></label>
+<label><input name="preferredFuel" type="radio" value="GAZOLE"><span>Gazole</span></label>
+<label><input name="preferredFuel" type="radio" value="E85"><span>E85</span></label>
+<label><input name="preferredFuel" type="radio" value="GPLC"><span>GPLc</span></label>
+</div></fieldset>
+<div class="settings-fields"><label>Consommation (L/100 km)<input id="vehicleConsumption" required type="number" inputmode="decimal" min="0.1" max="50" step="0.1"></label>
+<label>Volume à acheter (L)<input id="vehicleLiters" required type="number" inputmode="numeric" min="1" max="200" step="1"></label></div>
+<fieldset><legend>Rayon de comparaison</legend><div class="settings-segments">
+<label><input name="radius" type="radio" value="5"><span>5 km</span></label>
+<label><input name="radius" type="radio" value="10"><span>10 km</span></label>
+<label><input name="radius" type="radio" value="20"><span>20 km</span></label>
+<label><input name="radius" type="radio" value="30"><span>30 km</span></label>
+</div></fieldset>
+<h3>Carte</h3>
+<label class="switch-row"><span>Masquer les ruptures</span><input id="hideRupturesSetting" type="checkbox" role="switch"></label>
+<label class="switch-row"><span>Stations ouvertes uniquement</span><input id="openNowSetting" type="checkbox" role="switch"></label>
+<button class="settings-primary" type="submit">Enregistrer mes préférences</button><p id="vehicleStatus" role="status"></p></form></section>
+<section class="account-card"><h2>Confidentialité</h2><p class="settings-muted">La mesure d’audience est facultative. Pas de coordonnées GPS précises ni de suivi publicitaire.</p>
+<label class="switch-row"><span>Autoriser la mesure d’audience</span><input id="analyticsSetting" type="checkbox" role="switch"></label>
+<p id="analyticsStatus" role="status"></p><a class="settings-link" href="/about#privacy">En savoir plus</a>
+</section>
+</div>
+<div class="settings-column">
+<section class="account-card purchase-card"><div class="purchase-heading"><h2>Fuellytics Sans Pub</h2><span id="accessBadge" class="access-badge">Vérification</span></div>
 <p class="account-price">2 € <small>une seule fois</small></p>
-<p>La carte et les fiches stations sans publicité, sur trois appareils. Restaurez votre achat par e-mail, sans mot de passe.</p>
+<p>Retirez les publicités de la carte et des fiches stations sur trois appareils. Sans abonnement.</p>
 <p id="paymentMode" class="account-note" hidden>Mode test : aucun achat réel.</p>
-<button id="buyAdFree" type="button" disabled>Retirer les pubs — 2 €</button>
-<p id="purchaseStatus" role="status">Vérification de votre accès…</p></section>
+<button id="buyAdFree" type="button" disabled>Retirer les pubs · 2 €</button>
+<p id="purchaseStatus" role="status">Vérification de votre accès.</p>
+<div id="supportIdentity" class="support-identity" hidden><small>Votre référence de support</small><div><code id="supportId"></code><button id="copySupportId" type="button">Copier</button></div><p class="settings-muted">Cette référence aide l'assistance à retrouver votre achat. Elle ne sert pas à vous connecter.</p></div>
+</section>
 <section id="magicActivation" class="account-card" hidden><h2>Activer cet appareil</h2>
 <p>Ce lien est personnel, valable quinze minutes et utilisable une fois.</p><button id="activateMagic" type="button">Activer le sans publicité</button>
 <div id="replaceDevices"></div></section>
 <section class="account-card"><h2>Restaurer un achat</h2>
-<p>Utilisez l’adresse e-mail renseignée lors du paiement.</p>
+<p>Utilisez l’adresse e-mail renseignée lors du paiement. Un lien sécurisé réactive l’accès après un changement de téléphone ou une réinstallation.</p>
 <form id="recoveryForm"><label for="recoveryEmail">Adresse e-mail</label>
 <input id="recoveryEmail" name="email" type="email" autocomplete="email" maxlength="320" required>
 <button id="sendRecovery" type="submit" disabled>Recevoir un lien</button></form>
@@ -26,5 +58,7 @@
 <section id="devicesSection" class="account-card" hidden><h2>Mes appareils</h2><p id="accountEmail"></p>
 <p id="verifyEmailNote" hidden>Confirmez votre adresse avec un lien de restauration pour gérer vos autres appareils.</p>
 <div id="devicesList"></div></section>
-<footer><button class="text-button" type="button" data-privacy-settings>Confidentialité</button> · <a href="/about#privacy">Données personnelles</a></footer>
-</main><script src="/static/js/monetization.js?v=3"></script><script src="/static/js/base.js?v=0.3"></script><script src="/static/js/account.js?v=3"></script></body></html>
+</div>
+</div>
+<footer><a href="/about#privacy">Données personnelles</a> · <a href="/">Retour à Fuellytics</a></footer>
+</main><script src="/static/js/monetization.js?v=4"></script><script src="/static/js/base.js?v=0.3"></script><script src="/static/js/settings.js?v=1"></script><script src="/static/js/account.js?v=4"></script></body></html>

@@ -1,5 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.responses import HTMLResponse
+from pathlib import Path
+from threading import Lock
+from uuid import UUID, uuid4
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from moderator_accounts import ModeratorAccount, generated_password, hash_password, check_password, valid_username
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from datetime import date, datetime, timezone, timedelta
@@ -21,46 +28,86 @@ attempts_by_ip = defaultdict(list)
 MAX_ATTEMPTS = 5
 BLOCK_DURATION = timedelta(minutes=5)
 recent_success_by_ip = {}
+_auth_lock = Lock()
 
 def get_client_ip(request: Request) -> str:
     return request.client.host
 
-def check_admin(credentials: HTTPBasicCredentials = Depends(security), request: Request = None):
+def configured_admin(username):
+    return next((password for name, password in zip(admin_users, admin_passwords)
+                 if name and name == username and password), "")
+
+
+def reserved_username(username):
+    return any(username.lower() == name.lower() for name in admin_users if name)
+
+
+def _authenticate(credentials, request, db=None):
+    """The database credential path is explicitly enabled only on moderation routes."""
     referer = request.headers.get("referer", "")
-    moderation = request.url.path.startswith(("/admin/reports", "/api/admin/reports", "/api/admin/product"))
+    moderation = request.url.path.startswith(("/admin/reports", "/api/admin/reports", "/api/admin/product",
+                                              "/admin/moderators", "/api/admin/moderators"))
     log_attempt = not moderation and "/admin" not in referer
     ip = get_client_ip(request)
     now = datetime.now(timezone.utc)
     expire_time = timedelta(minutes=30)
+    # Bound legacy in-memory rate-limit state, including stale entries. The
+    # credential itself is checked every time, so revocation is immediate.
+    with _auth_lock:
+        for old_ip in list(recent_success_by_ip):
+            if now - recent_success_by_ip[old_ip] > expire_time:
+                del recent_success_by_ip[old_ip]
+        for old_ip in list(attempts_by_ip):
+            attempts_by_ip[old_ip] = [t for t in attempts_by_ip[old_ip] if now - t < BLOCK_DURATION]
+            if not attempts_by_ip[old_ip]:
+                del attempts_by_ip[old_ip]
+        if len(attempts_by_ip.get(ip, [])) >= MAX_ATTEMPTS:
+            raise HTTPException(status_code=403, detail="Trop de tentatives. Réessayez plus tard.")
 
-    for old_ip in list(recent_success_by_ip.keys()):
-        if now - recent_success_by_ip[old_ip] > expire_time:
-            del recent_success_by_ip[old_ip]
+    username, password = credentials.username, credentials.password
+    expected = configured_admin(username)
+    administrator = bool(expected and secrets.compare_digest(password.encode("utf-8"), expected.encode("utf-8")))
+    moderator = False
+    if not administrator and db is not None and valid_username(username) and not reserved_username(username):
+        try:
+            account = db.scalar(select(ModeratorAccount).where(
+                ModeratorAccount.username == username, ModeratorAccount.revoked_at.is_(None)
+            ))
+        except SQLAlchemyError:
+            raise HTTPException(503, "Accès modérateur momentanément indisponible.") from None
+        moderator = bool(account and check_password(password, account.password_hash))
 
-    attempts_by_ip[ip] = [t for t in attempts_by_ip[ip] if now - t < BLOCK_DURATION]
-
-    if len(attempts_by_ip[ip]) >= MAX_ATTEMPTS:
-        if log_attempt:
-            logger.log_admin_attempt(ip, len(attempts_by_ip[ip]), False)
-        raise HTTPException(
-            status_code=403,
-            detail="Trop de tentatives. Réessayez plus tard.",
-        )
-    expected_password = next((password for username, password in zip(admin_users, admin_passwords)
-                              if username and username == credentials.username), "")
-    if not expected_password or not secrets.compare_digest(credentials.password, expected_password):
-        attempts_by_ip[ip].append(now)
-        if log_attempt:
-            logger.log_admin_attempt(ip, len(attempts_by_ip[ip]), False)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, headers={"WWW-Authenticate": "Basic"})
-
-    if ip in recent_success_by_ip:
-        return credentials.username
-
+    with _auth_lock:
+        if not (administrator or moderator):
+            if ip not in attempts_by_ip and len(attempts_by_ip) >= 4096:
+                attempts_by_ip.pop(next(iter(attempts_by_ip)))
+            attempts_by_ip[ip].append(now)
+            count = len(attempts_by_ip[ip])
+            authorized = False
+        else:
+            count = len(attempts_by_ip.get(ip, []))
+            authorized = True
+            if ip in recent_success_by_ip:
+                return username
+            if len(recent_success_by_ip) >= 4096:
+                recent_success_by_ip.pop(next(iter(recent_success_by_ip)))
+            recent_success_by_ip[ip] = now
     if log_attempt:
-        logger.log_admin_attempt(ip, len(attempts_by_ip[ip]), True)
-    recent_success_by_ip[ip] = now
-    return credentials.username
+        logger.log_admin_attempt(ip, count, authorized)
+    if not authorized:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, headers={"WWW-Authenticate": "Basic"})
+    return username
+
+
+def check_admin(request: Request, credentials: HTTPBasicCredentials = Depends(security)):
+    # Never consult moderator credentials on an administrator-only endpoint.
+    return _authenticate(credentials, request)
+
+
+def check_moderator(request: Request, credentials: HTTPBasicCredentials = Depends(security),
+                    db: Session = Depends(get_db)):
+    return _authenticate(credentials, request, db)
+
 
 @router.get("/data")
 def get_raw_data(
@@ -158,3 +205,108 @@ def operations_overview(db: Session = Depends(get_db), _: str = Depends(check_ad
                        "finished_at": _iso(enrichment.finished_at) if enrichment else None,
                        "applied_count": enrichment.applied_count if enrichment else None},
     }
+
+# The management page and its JSON endpoints are deliberately admin-only.
+page_router = APIRouter(tags=["moderator access"])
+
+
+@page_router.get("/admin/moderators", response_class=HTMLResponse)
+def moderators_page(_: str = Depends(check_admin)):
+    return (Path(__file__).resolve().parents[1] / "templates" / "moderators.html").read_text(encoding="utf-8")
+
+
+class ModeratorCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[a-z0-9][a-z0-9._-]{2,31}$")
+
+
+class ModeratorMutation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+async def moderator_body(request, model):
+    # Import locally; routes.account and routes.admin are loaded together.
+    from routes.account import same_origin
+    same_origin(request)
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        raise HTTPException(415, "Format de demande invalide.")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 1024:
+            raise HTTPException(413, "Demande trop longue.")
+        body.extend(chunk)
+    try:
+        return model.model_validate_json(body)
+    except ValidationError:
+        raise HTTPException(422, "Vérifiez les informations saisies.") from None
+
+
+async def moderator_creation(request: Request):
+    return await moderator_body(request, ModeratorCreate)
+
+
+async def moderator_mutation(request: Request):
+    return await moderator_body(request, ModeratorMutation)
+
+
+def moderator_view(account):
+    return dict(id=account.id, username=account.username, active=account.revoked_at is None,
+                created_at=_iso(account.created_at), rotated_at=_iso(account.rotated_at),
+                revoked_at=_iso(account.revoked_at))
+
+
+@router.get("/moderators")
+def moderators(db: Session = Depends(get_db), _: str = Depends(check_admin)):
+    accounts = db.scalars(select(ModeratorAccount).order_by(
+        ModeratorAccount.revoked_at.is_not(None), ModeratorAccount.created_at.desc()
+    )).all()
+    return [moderator_view(account) for account in accounts]
+
+
+@router.post("/moderators", status_code=201)
+def create_moderator(admin: str = Depends(check_admin), data: ModeratorCreate = Depends(moderator_creation),
+                     db: Session = Depends(get_db)):
+    if reserved_username(data.username):
+        raise HTTPException(409, "Cet identifiant est réservé.")
+    password = generated_password()
+    account = ModeratorAccount(id=str(uuid4()), username=data.username, password_hash=hash_password(password),
+                               created_at=datetime.now(timezone.utc), created_by=admin[:128])
+    db.add(account)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        # Even revoked handles cannot be reused, preserving report attribution.
+        raise HTTPException(409, "Cet identifiant a déjà été utilisé.") from None
+    return {**moderator_view(account), "password": password}
+
+
+def managed_moderator(db, account_id):
+    account = db.scalar(select(ModeratorAccount).where(
+        ModeratorAccount.id == str(account_id)).with_for_update())
+    if not account:
+        raise HTTPException(404, "Modérateur introuvable.")
+    return account
+
+
+@router.post("/moderators/{account_id}/rotate")
+def rotate_moderator(account_id: UUID, _: str = Depends(check_admin),
+                     _body: ModeratorMutation = Depends(moderator_mutation), db: Session = Depends(get_db)):
+    account = managed_moderator(db, account_id)
+    if account.revoked_at:
+        raise HTTPException(409, "Cet accès a été révoqué.")
+    password = generated_password()
+    account.password_hash = hash_password(password)
+    account.rotated_at = datetime.now(timezone.utc)
+    db.commit()
+    return {**moderator_view(account), "password": password}
+
+
+@router.post("/moderators/{account_id}/revoke")
+def revoke_moderator(account_id: UUID, _: str = Depends(check_admin),
+                     _body: ModeratorMutation = Depends(moderator_mutation), db: Session = Depends(get_db)):
+    account = managed_moderator(db, account_id)
+    if not account.revoked_at:
+        account.revoked_at = datetime.now(timezone.utc)
+        db.commit()
+    return moderator_view(account)

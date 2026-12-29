@@ -73,6 +73,7 @@
         const ad=config.campaign,box=document.createElement('aside');box.className='ad-slot';box.dataset.adPlacement=placement;box.setAttribute('aria-label','Publicité');
         const label=document.createElement('small');label.textContent='Publicité';
         const link=document.createElement('a');link.href=ad.url;link.target='_blank';link.rel='sponsored noopener noreferrer';link.referrerPolicy='no-referrer';
+        link.addEventListener('click',()=>{if(analytics())window.trackEvent?.('adClick',{placement});});
         if(ad.image){const img=document.createElement('img');img.src=ad.image;img.alt='';img.width=300;img.height=70;link.append(img);}
         const title=document.createElement('strong');title.textContent=ad.title;link.append(title);
         if(ad.text){const text=document.createElement('span');text.textContent=ad.text;link.append(text);}

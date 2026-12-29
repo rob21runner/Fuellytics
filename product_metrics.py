@@ -32,7 +32,7 @@ def summarize(db, start, end):
     )).one()
 
     dimension = {"fuelChange": "fuel", "comparisonResult": "result", "citySearch": "city",
-                 "adImpression": "placement", "checkoutStart": "mode"}
+                 "adImpression": "placement", "adClick": "placement", "checkoutStart": "mode"}
     # Group only allowlisted event fields, with a single scan for the small breakdowns.
     field = case({name: event.data[key].as_string() for name, key in dimension.items()}, value=event.type).label("event_value")
     rows = db.execute(select(event.type, field, func.count()).where(
@@ -62,6 +62,7 @@ def summarize(db, start, end):
                            "department": cities[slug].department if slug in cities else "",
                            "count": count} for slug, count in city_ranking],
         "ad_impressions": {key: rates["adImpression"].get(key, 0) for key in ("splash", "station")},
+        "ad_clicks": {key: rates["adClick"].get(key, 0) for key in ("splash", "station")},
         "checkout_starts": {key: rates["checkoutStart"].get(key, 0) for key in ("live", "test")},
         "paid_purchases": {"live": paid.get(True, 0), "test": paid.get(False, 0)},
     }

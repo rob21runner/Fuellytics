@@ -11,7 +11,7 @@ from fuel_data import FUELS
 
 LEGACY_EVENTS = {"new_user", "pageview", "leave", "fuelChange", "stationClick", "search", "geolocUsed", "geolocDenied"}
 PRODUCT_EVENTS = {"stationOpen", "navigationLaunch", "comparisonStart", "comparisonResult",
-                  "citySearch", "adImpression", "checkoutStart"}
+                  "citySearch", "adImpression", "adClick", "checkoutStart"}
 PAGES = {"map", "overview", "/", "/overview", "about", "/about", "/admin", "city", "/account"}
 
 router = APIRouter(prefix="/track", tags=["track"])
@@ -85,7 +85,7 @@ def product_data(kind, values, db):
         if not isinstance(city, str) or not re.fullmatch(r"[a-z0-9-]{1,180}", city) or city not in catalog.read(db)[0]:
             raise ValueError()
         return {"city": city}
-    if kind == "adImpression":
+    if kind in ("adImpression", "adClick"):
         placement = values.get("placement")
         if placement not in ("splash", "station"):
             raise ValueError()

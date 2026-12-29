@@ -22,7 +22,7 @@ from public_pages import map_config
 from fuel_data import FUELS, fuel_status, utc
 from models import Station, StationFuelCurrent, StationReport
 from routes.account import same_origin
-from routes.admin import check_admin
+from routes.admin import check_moderator, configured_admin
 
 router = APIRouter(tags=["station reports"])
 MAX_BODY = 4096
@@ -156,15 +156,18 @@ def submit(station_id: int, request: Request, response: Response,
 
 
 @router.get("/admin/reports", response_class=HTMLResponse)
-def moderation_page(_reviewer: str = Depends(check_admin)):
+def moderation_page(_reviewer: str = Depends(check_moderator)):
     path = Path(__file__).resolve().parents[1] / "templates" / "station-reports.html"
-    return path.read_text(encoding="utf-8").replace("<!-- PUBLIC_MAP_CONFIG -->", map_config())
+    page = path.read_text(encoding="utf-8").replace("<!-- PUBLIC_MAP_CONFIG -->", map_config())
+    if configured_admin(_reviewer):
+        return page.replace("<!-- MODERATOR_DASHBOARD_LINK -->", '<a class="back-map" href="/admin">Tableau de bord</a>')
+    return page.replace("<!-- MODERATOR_DASHBOARD_LINK -->", "")
 
 
 @router.get("/api/admin/reports")
 def moderation_list(state: ReportState = "pending", offset: int = Query(0, ge=0, le=100000),
                     kind: Literal["price", "rupture", "brand", "location"] | None = None,
-                    _reviewer: str = Depends(check_admin), db: Session = Depends(get_db)):
+                    _reviewer: str = Depends(check_moderator), db: Session = Depends(get_db)):
     report, current = StationReport, StationFuelCurrent
     order = (report.created_at, report.id) if state == "pending" else (report.reviewed_at.desc(), report.id)
     statement = select(report, Station, current).join(Station, Station.id == report.station_id).outerjoin(
@@ -200,7 +203,7 @@ def moderation_list(state: ReportState = "pending", offset: int = Query(0, ge=0,
 
 
 @router.post("/api/admin/reports/{report_id}/decision")
-def resolve(report_id: UUID, reviewer: str = Depends(check_admin), decision: Decision = Depends(decision_body),
+def resolve(report_id: UUID, reviewer: str = Depends(check_moderator), decision: Decision = Depends(decision_body),
             db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     if decision.apply_location:

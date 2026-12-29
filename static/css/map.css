@@ -453,3 +453,38 @@
 .map-page .cluster-marker .station-cluster{height:48px;padding-block:3px}
 .map-page .cluster-location-stem{position:absolute;left:calc(50% - .5px);top:48px;width:1px;height:12px;background:#526c73}
 .map-page .cluster-location-point{position:absolute;left:50%;top:100%;width:7px;height:7px;transform:translate(-50%,-50%);border:1.5px solid white;border-radius:50%;background:#526c73;box-shadow:0 0 0 1px #193e4838}
+
+/* Service selector follows the map's custom fuel picker; the top-layer popup
+   avoids clipping inside the scrollable filter dialog. */
+.service-picker{position:relative;min-width:0}
+.map-page #stationService[hidden],.map-page #stationServiceMenu[hidden]{display:none}
+.map-page #stationServiceTrigger{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--map-border);
+    border-radius:var(--fuel-control-radius,9px);background:var(--fuel-field,var(--map-surface));
+    color:var(--map-ink);font-size:14px;font-weight:600;text-align:left;
+    transition:border-color .15s,background-color .15s;
+}
+.map-page #stationServiceTrigger[aria-expanded=true]{border-color:var(--map-accent)}
+#stationServiceTrigger svg{flex-shrink:0;transition:transform .15s}
+#stationServiceTrigger[aria-expanded=true] svg{transform:rotate(180deg)}
+.map-page #stationServiceMenu{
+    margin:6px 0 0;padding:5px;border:1px solid var(--map-border);border-radius:11px;
+    background:var(--map-surface);color:var(--map-ink);box-shadow:0 7px 24px #183d4838;
+    overflow:auto;overscroll-behavior:contain;max-height:264px;transform-origin:top left;
+    animation:menu-reveal .15s ease-out both;
+}
+.map-page #stationServiceMenu[popover]{position:fixed;inset:auto;margin:0}
+.map-page #stationServiceMenu.opens-above{transform-origin:bottom left}
+.map-page .service-option{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    width:100%;min-height:44px;padding:8px 10px;border:0;border-radius:7px;
+    background:transparent;color:var(--map-ink);font-size:14px;font-weight:500;text-align:left;
+}
+.map-page .service-option:hover,.map-page .service-option.is-active{background:var(--fuel-field);outline:1px solid var(--map-border);outline-offset:-1px}
+.map-page .service-option[aria-selected=true]{background:var(--fuel-selected);color:var(--fuel-selected-ink);font-weight:700}
+.map-page .service-option[aria-selected=true]::after{content:"";width:12px;height:7px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg);margin-right:3px;flex-shrink:0}
+
+.map-page #showSettings{display:inline-flex;align-items:center;text-decoration:none}
+.map-page #showSettings:hover{color:var(--map-accent)}
+@media(max-width:640px){.map-page #showSettings{display:flex}}

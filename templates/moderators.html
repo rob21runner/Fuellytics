@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Équipe de modération | Fuellytics</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/static/css/finalization.css?v=1">
+  <link rel="stylesheet" href="/static/css/fuel-ui.css?v=1">
+  <link rel="stylesheet" href="/static/css/admin.css?v=4">
+  <link rel="stylesheet" href="/static/css/moderators.css?v=1">
+</head>
+<body class="fuel-ui admin-page">
+<a class="skip-link" href="#adminMain">Aller au contenu</a>
+<div class="admin-shell">
+  <aside class="admin-sidebar">
+    <div class="admin-identity">
+      <a class="fuel-brand" href="/admin"><img src="/static/img/fuellytics_name.svg" alt="Fuellytics"></a>
+      <span class="private-label"><i></i> Espace privé</span>
+    </div>
+    <nav class="admin-nav" aria-label="Navigation administrative">
+      <a href="/admin#pilotage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Pilotage</span></a>
+      <a href="/admin#audience"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20V12M10 20V8M16 20V4M22 20H2"/></svg><span>Audience</span></a>
+      <a href="/admin#usage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 16l5-6 4 3 8-9M15 4h5v5M3 21h18"/></svg><span>Usage & revenus</span></a>
+      <a href="/admin/reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 21V4m0 1c5-4 9 4 15 0v12c-6 4-10-4-15 0"/></svg><span>Signalements</span></a>
+      <a href="/admin#setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg><span>Configuration & revenus</span></a>
+      <a href="/admin/advertising"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 13V9l14-4v12l-14-4Zm3 1 2 6h3l-2-5M20 9v4"/></svg><span>Publicités</span></a>
+      <a href="/admin/moderators" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M18 7v6m-3-3h6"/></svg><span>Modérateurs</span></a>
+    </nav>
+    <div class="sidebar-footer"><a class="admin-link" href="/">Retour au site <span aria-hidden="true">↗</span></a><p>Fuellytics · Administration</p></div>
+  </aside>
+  <main class="admin-main team-main" id="adminMain">
+    <header class="admin-header">
+      <div>
+        <p class="eyebrow">FUELLYTICS / ADMINISTRATION</p>
+        <h1>Équipe de modération</h1>
+        <p class="subtitle">Créez des accès individuels pour traiter les signalements sans donner accès à l'administration.</p>
+      </div>
+      <button class="button" type="button" id="teamRefresh">Actualiser</button>
+    </header>
+    <div class="team-grid">
+      <section class="card">
+        <h2>Inviter un modérateur</h2>
+        <p class="muted team-description">Chaque compte dispose uniquement de l'accès aux signalements et à leurs décisions. Les statistiques, les paiements, les publicités et la gestion des comptes restent réservés aux administrateurs.</p>
+        <form id="teamForm">
+          <label for="moderatorName">Identifiant</label>
+          <input id="moderatorName" name="username" minlength="3" maxlength="32" pattern="[a-z0-9][a-z0-9._\-]{2,31}" placeholder="ex. alex.mod" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="nameHint">
+          <small id="nameHint" class="muted">3 à 32 caractères : lettres minuscules, chiffres, tirets, points et underscores.</small>
+          <button type="submit" class="button primary-button">Créer l'accès</button>
+        </form>
+        <p class="team-help muted">Un mot de passe aléatoire vous sera présenté une seule fois après création. Vous devrez le transmettre au modérateur par un moyen sécurisé.</p>
+        <p class="team-description muted">Page de connexion : <a class="team-link" href="/admin/reports">/admin/reports</a></p>
+      </section>
+      <section class="card" aria-labelledby="teamListHeading">
+        <div class="card-header">
+          <div><h2 id="teamListHeading">Comptes modérateurs</h2><p class="muted">Suivez et révoquez les accès à tout moment.</p></div>
+          <span id="teamCount" class="status-chip">—</span>
+        </div>
+        <p id="teamStatus" role="status" aria-live="polite"></p>
+        <div id="teamList" aria-busy="true"><div class="admin-skeleton" aria-label="Chargement des comptes"></div></div>
+      </section>
+    </div>
+  </main>
+</div>
+<dialog id="teamDialog" class="team-dialog" aria-labelledby="teamDialogTitle">
+  <div class="team-dialog-header">
+    <h2 id="teamDialogTitle"></h2>
+    <button id="teamDialogClose" class="button team-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <p id="teamDialogText" class="muted"></p>
+  <div id="teamCredential" hidden>
+    <label for="teamPassword">Mot de passe généré</label>
+    <input id="teamPassword" readonly autocomplete="off">
+    <button id="teamCopy" class="button" type="button">Copier le mot de passe</button>
+    <p id="teamCopyStatus" role="status" class="muted"></p>
+  </div>
+  <div id="teamDialogActions">
+    <button id="teamCancel" class="button" type="button">Annuler</button>
+    <button id="teamConfirm" class="button" type="button">Confirmer</button>
+  </div>
+</dialog>
+<script src="/static/js/moderators.js?v=1"></script>
+</body>
+</html>
