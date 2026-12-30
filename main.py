@@ -26,6 +26,9 @@ async def lifespan(app: FastAPI):
     await log_status(False)
 
 app = FastAPI(lifespan=lifespan)
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from public_errors import public_http_error
+app.add_exception_handler(StarletteHTTPException, public_http_error)
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
 
