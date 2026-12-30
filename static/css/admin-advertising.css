@@ -37,3 +37,12 @@
 @media(max-width:1050px){.ads-grid{grid-template-columns:1fr}.ad-phone{max-width:370px}}
 @media(max-width:640px){.ads-metrics{grid-template-columns:1fr 1fr;gap:8px}.ads-metrics>*:last-child{grid-column:1/-1}.ad-actions button{min-width:140px}.ad-setup ol{font-size:13px}.ad-phone{max-width:320px}}
 @media(prefers-reduced-motion:reduce){.ad-switch,.ad-switch:before{transition:none}}
+
+#networkFields{margin:0;padding:0;border:0;min-width:0;display:grid;gap:8px}
+#networkForm label:not(.ad-toggle-row){font-size:13px;font-weight:650;margin-top:8px}
+#networkForm input:not([type=checkbox]){display:block;width:100%;max-width:100%;font:inherit;font-size:16px;min-height:44px;background:var(--fuel-field);color:var(--fuel-ink);padding:10px 12px;border:1px solid var(--fuel-border);border-radius:var(--fuel-control-radius)}
+#networkForm :is(input,button,a):focus-visible{outline:2px solid var(--fuel-accent);outline-offset:3px}
+
+#networkSettings .card-header{flex-wrap:wrap}
+#networkSettings .card-header>div{min-width:0}
+#networkState{max-width:100%;white-space:normal;overflow-wrap:anywhere}

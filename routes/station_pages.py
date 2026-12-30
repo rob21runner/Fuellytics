@@ -11,6 +11,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from db import get_db
+import adsense
 from fuel_data import DISPLAY_NAMES, FUELS, fuel_status
 from map_links import map_url, usable_location
 from models import Station, StationFuelCurrent
@@ -30,7 +31,7 @@ def json_ld(data):
     return '<script type="application/ld+json">' + json.dumps(
         data, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c") + "</script>"
 
-def render(title, description, body, canonical=None, indexable=False, status=200, structured=None):
+def render(title, description, body, canonical=None, indexable=False, status=200, structured=None, ad_markup=""):
     origin = cities.canonical_origin()
     meta = metadata(title, description, origin, canonical) if canonical else ""
     if canonical:
@@ -43,8 +44,12 @@ def render(title, description, body, canonical=None, indexable=False, status=200
     allowed = status == 200 and indexing_enabled() and indexable
     robots = "" if allowed else '<meta name="robots" content="noindex,follow">'
     content = PAGE.substitute(title=escape(title), description=escape(description), metadata=meta,
-        robots=robots, header=public_header(PREFIX), body=body, scripts=SCRIPTS if status == 200 else "")
+        robots=robots, header=public_header(PREFIX), body=body + ad_markup, scripts=SCRIPTS if status == 200 else "")
+    if ad_markup:
+        content = adsense.add_assets(content)
     headers = {"Cache-Control": "public, max-age=30" if status == 200 else "no-store"}
+    if adsense.permitted_environment():
+        headers.update({"Cache-Control": "private, no-store", "Vary": "Cookie", "Referrer-Policy": "strict-origin-when-cross-origin"})
     if not allowed:
         headers["X-Robots-Tag"] = "noindex, follow"
     return HTMLResponse(content, status_code=status, headers=headers)
@@ -206,4 +211,5 @@ def public_station(request: Request, raw_id: str, slug: str | None = None, db: S
              'Les enseignes et positions peuvent être enrichies. Les prix et disponibilités peuvent changer avant votre arrivée. '
              f'Identifiant de station : {identifier}.{osm_credit}</p>')
     return render(title, description, body, canonical, indexable,
-                  structured=structured_data(station, city, canonical, preferred))
+                  structured=structured_data(station, city, canonical, preferred),
+                  ad_markup=adsense.placement_markup(request, db, "station") if indexable else "")

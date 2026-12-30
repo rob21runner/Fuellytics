@@ -4,6 +4,20 @@ from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, Integer, Larg
 from sqlalchemy.orm import deferred
 
 
+class AdSenseSettings(Base):
+    __tablename__ = "adsense_settings"
+    id = Column(Integer, primary_key=True)
+    enabled = Column(Boolean, nullable=False)
+    publisher = Column(String(23), nullable=False)
+    station_slot = Column(String(20), nullable=False)
+    city_slot = Column(String(20), nullable=False)
+    approved = Column(Boolean, nullable=False)
+    cmp_ready = Column(Boolean, nullable=False)
+    manual_only = Column(Boolean, nullable=False)
+    updated_at = Column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (CheckConstraint("id = 1", name="ck_adsense_singleton"),)
+
+
 class AdCampaign(Base):
     __tablename__ = "ad_campaign"
     id = Column(Integer, primary_key=True)

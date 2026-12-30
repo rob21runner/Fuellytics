@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/static/css/fuel-ui.css?v=1">
 <link rel="stylesheet" href="/static/css/admin.css?v=5">
 <link rel="stylesheet" href="/static/css/monetization.css?v=3">
-<link rel="stylesheet" href="/static/css/admin-advertising.css?v=1">
+<link rel="stylesheet" href="/static/css/admin-advertising.css?v=2">
 </head><body class="fuel-ui admin-page">
 <a class="skip-link" href="#adminMain">Aller au contenu</a>
 <div class="admin-shell">
@@ -30,6 +30,23 @@
   </header>
   <div id="adLoadError" class="error-banner" role="status" hidden>Configuration inaccessible. <button id="adRetry" type="button">Réessayer</button></div>
   <div id="adLoading" class="admin-skeleton" aria-label="Chargement"></div>
+  <section class="card admin-section" id="networkSettings">
+      <div class="card-header"><div><p class="eyebrow">RÉGIE AUTOMATIQUE</p><h2>Google AdSense</h2><p class="muted">Deux emplacements manuels après les prix. Aucun sur la carte, le chargement ou les pages privées.</p></div><span class="status-chip" id="networkState">Vérification…</span></div>
+      <form id="networkForm">
+        <fieldset id="networkFields" disabled>
+          <label for="networkPublisher">Identifiant éditeur</label><input id="networkPublisher" maxlength="23" placeholder="ca-pub-…" spellcheck="false">
+          <label for="networkStation">Bloc fiche station (numérique)</label><input id="networkStation" inputmode="numeric" maxlength="20" placeholder="data-ad-slot" spellcheck="false">
+          <label for="networkCity">Bloc prix par ville (numérique)</label><input id="networkCity" inputmode="numeric" maxlength="20" placeholder="data-ad-slot" spellcheck="false">
+          <label class="ad-toggle-row"><span><strong>Site approuvé (Ready)</strong><small>robcorp.net dans AdSense</small></span><input id="networkApproved" type="checkbox" role="switch"><span class="ad-switch" aria-hidden="true"></span></label>
+          <label class="ad-toggle-row"><span><strong>Consentement européen publié et testé</strong><small>CMP certifiée Google, refus et retrait possibles.</small></span><input id="networkCMP" type="checkbox" role="switch"><span class="ad-switch" aria-hidden="true"></span></label>
+          <label class="ad-toggle-row"><span><strong>Annonces automatiques désactivées</strong><small>AdSense, domaine robcorp.net. Désactiver aussi la récupération adblock.</small></span><input id="networkManual" type="checkbox" role="switch"><span class="ad-switch" aria-hidden="true"></span></label>
+          <label class="ad-toggle-row"><span><strong>Autoriser les annonces AdSense</strong><small>Uniquement aux visiteurs gratuits et consentants.</small></span><input id="networkEnabled" type="checkbox" role="switch"><span class="ad-switch" aria-hidden="true"></span></label>
+          <div class="ad-actions"><button type="submit" class="button primary-button">Enregistrer AdSense</button><button type="button" id="networkRetry" class="button">Actualiser</button><a class="button" href="https://adsense.google.com/" target="_blank" rel="noopener noreferrer">Ouvrir AdSense</a></div>
+        </fieldset>
+      </form>
+      <p class="ad-status" id="networkFeedback" role="status" aria-live="polite"></p>
+      <p class="muted">Les recettes et impressions réelles de la régie sont consultables dans AdSense. Les statistiques de sponsor ci-dessous sont indépendantes.</p>
+    </section>
   <div id="adContent" hidden>
     <div class="ads-grid admin-section">
       <section class="card">
@@ -76,7 +93,7 @@
       <div class="ads-metrics">
         <article class="card kpi"><span>Impressions mesurées</span><strong id="adImpressions">–</strong><small id="adImpressionDetail"></small></article>
         <article class="card kpi"><span>Clics mesurés</span><strong id="adClicks">–</strong><small id="adClickDetail"></small></article>
-        <article class="card kpi"><span>Revenus publicitaires</span><strong>—</strong><small>Aucune régie ni facturation connectée.</small></article>
+        <article class="card kpi"><span>Revenus publicitaires</span><strong>—</strong><small>Recettes sponsor non intégrées ; AdSense dans Google.</small></article>
       </div>
       <p class="ad-footnote muted">Les chiffres comptent les affichages visibles et clics avec consentement de mesure, sur tous les sponsors. Ce ne sont pas des impressions facturables et ils ne couvrent pas les personnes ayant refusé la mesure.</p>
     </section>
@@ -85,9 +102,9 @@
       <ol><li><strong>Sponsor direct</strong> : choisissez un partenaire, obtenez son accord pour le visuel et le lien, puis remplissez la campagne ci-dessus. Activez-la seulement quand tout est prêt.</li>
       <li><strong>Facturation</strong> : convenez d’un tarif avec le partenaire et facturez-le séparément. Fuellytics n’encaisse pas les revenus publicitaires.</li>
       <li><strong>Régie externe</strong> : Google AdSense ou une autre régie nécessiterait une intégration et une gestion de consentement dédiées. Elle n’est pas branchée : ne collez pas de scripts publicitaires dans les champs ci-dessus.</li></ol>
-      <p class="muted">La version actuelle ne place aucun cookie publicitaire ni script de suivi tiers.</p>
+      <p class="muted">La campagne sponsor reste indépendante de la régie et de ses cookies.</p>
     </section>
   </div>
 </main></div>
 <script src="/static/js/admin-advertising.js?v=1" defer></script>
-</body></html>
+<script src="/static/js/admin-adsense.js?v=1" defer></script></body></html>

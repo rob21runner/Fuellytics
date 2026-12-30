@@ -15,12 +15,13 @@ from urllib.parse import urlencode, urlsplit
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path as URLPath, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path as URLPath, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.orm import Session
 
 from db import get_db
+import adsense
 from audience_counts import schedule as count_page
 from city_trend import observations
 from fuel_data import DISPLAY_NAMES, FUELS, fuel_status, price_alert_eligible
@@ -122,15 +123,20 @@ def canonical_origin():
     return "http://127.0.0.1:8010"
 
 
-def render(title, description, body, canonical=None, indexable=True, status=200, city=""):
+def render(title, description, body, canonical=None, indexable=True, status=200, city="", ad_markup=""):
     html = PAGE.substitute(
-        title=escape(title), description=escape(description), body=body, city=escape(city), header=public_header("/prix-carburant"),
+        title=escape(title), description=escape(description), body=body + ad_markup, city=escape(city), header=public_header("/prix-carburant"),
         canonical=metadata(title,description,canonical_origin(),canonical) if canonical else "",
         robots="" if indexable else '<meta name="robots" content="noindex,follow">'
     )
     if status == 200:
         html = html.replace("</head>", '<link rel="stylesheet" href="/static/css/audience-choice.css?v=4"></head>').replace("</body>", '<script src="/static/js/audience-choice.js?v=2"></script><script src="/static/js/daily-audience.js?v=1" defer></script></body>')
-    return HTMLResponse(html, status_code=status, headers={"Cache-Control": "public, max-age=30" if status == 200 else "no-store"})
+    if ad_markup:
+        html = adsense.add_assets(html)
+    headers = {"Cache-Control": "public, max-age=30" if status == 200 else "no-store"}
+    if adsense.permitted_environment():
+        headers.update({"Cache-Control": "private, no-store", "Vary": "Cookie", "Referrer-Policy": "strict-origin-when-cross-origin"})
+    return HTMLResponse(html, status_code=status, headers=headers)
 
 
 def search_form(search="", fuel="E10"):
@@ -244,7 +250,7 @@ def price_row(station, status, fuel, rank):
 
 
 @router.get("/prix-carburant/{name}/{fuel}", response_class=HTMLResponse)
-def city_prices(background: BackgroundTasks, name: str = URLPath(max_length=180), fuel: str = URLPath(max_length=8),
+def city_prices(request: Request, background: BackgroundTasks, name: str = URLPath(max_length=180), fuel: str = URLPath(max_length=8),
                 db: Session = Depends(get_db)):
     code = fuel.upper()
     if code not in FUELS:
@@ -307,7 +313,8 @@ def city_prices(background: BackgroundTasks, name: str = URLPath(max_length=180)
         ) + "</ul>"
     body += '<p class="city-source">Prix et disponibilités issus des données gouvernementales.</p>'
     count_page(background,db,"city")
-    return render(f"{title} – Fuellytics", description, body, canonical, indexable=bool(stations), city=city.canonical)
+    return render(f"{title} – Fuellytics", description, body, canonical, indexable=bool(stations), city=city.canonical,
+                  ad_markup=adsense.placement_markup(request, db, "city") if prices else "")
 
 
 @router.get("/prix-carburant/{name}/{fuel}/tendance")

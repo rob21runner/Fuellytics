@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Depends, Request, Response, BackgroundTasks
 from contextlib import asynccontextmanager
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 from starlette.middleware.gzip import GZipMiddleware
 import os
 import re
@@ -14,7 +14,7 @@ load_dotenv(dotenv_path="./.env")
 from routes import stations, track, admin, recap, trips, account, cities, reports, push, sharing, admin_setup, advertising
 from db import engine, get_db
 from audience_counts import schedule as count_page
-from routes import audience, station_pages
+from routes import audience, station_pages, adsense as adsense_routes
 from sqlalchemy.orm import Session
 from logger import log_status, log_info_start, log_error
 
@@ -34,8 +34,21 @@ app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
 @app.middleware('http')
 async def private_account_responses(request,call_next):
-    response=await call_next(request)
     path = request.url.path
+    # After an approved cutover, redirect only public GET/HEAD pages from
+    # specifically configured former domains, preserving link/query semantics.
+    # Never redirect payment webhooks, account or administrative endpoints.
+    from monetization import public_url
+    aliases = {host.strip().lower() for host in os.getenv("PUBLIC_LEGACY_HOSTS", "").split(",") if host.strip()}
+    if (request.method in ("GET", "HEAD") and request.url.hostname in aliases
+            and (path in ("/", "/overview", "/about", "/sitemap.xml", "/robots.txt")
+                 or path.startswith(("/station/", "/station-service/", "/prix-carburant", "/sitemaps/")))):
+        from urllib.parse import urlsplit
+        canonical = public_url()
+        if urlsplit(canonical).hostname not in (None, request.url.hostname):
+            destination = canonical + path + ("?" + request.url.query if request.url.query else "")
+            return RedirectResponse(destination, status_code=308, headers={"Cache-Control": "public, max-age=300"})
+    response=await call_next(request)
     if (path.startswith(('/account','/billing','/monetization','/privacy','/ads','/track',
                          '/admin','/api/admin/','/price-notifications/')) or
             (path.startswith('/stations/') and path.endswith('/reports'))):
@@ -62,6 +75,7 @@ app.include_router(admin.page_router)
 app.include_router(admin_setup.router)
 app.include_router(audience.router)
 app.include_router(advertising.router)
+app.include_router(adsense_routes.router)
 app.include_router(recap.router)
 app.include_router(trips.router)
 app.include_router(account.router)

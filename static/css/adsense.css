@@ -1,0 +1,10 @@
+/* Reserve the horizontal slot from first render, never cover content. */
+.network-ad { margin-block:24px; padding:12px; border-top:1px solid var(--fuel-border,#d7dbe0); text-align:center; min-width:0; color:var(--fuel-muted,#606774); }
+.network-ad[hidden] {display:none!important}
+.network-ad-choice{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 14px;min-height:44px;font-size:12px}
+.network-ad-start{min-height:44px;border:1px solid var(--fuel-border,#d7dbe0);border-radius:8px;background:var(--fuel-surface,#fff);color:var(--fuel-ink,#13202c);font:inherit;padding:8px 14px;cursor:pointer}
+.network-ad-start:focus-visible,.network-ad a:focus-visible{outline:2px solid var(--fuel-accent,#007aff);outline-offset:3px}
+.network-ad-start:disabled{opacity:.6;cursor:default}
+.network-ad-space{width:100%;height:90px;max-width:728px;margin:8px auto 0}
+.network-ad-status{font-size:12px;min-height:32px;margin:4px 0 0}
+@media (max-width:360px){.network-ad{padding-inline:0}}
