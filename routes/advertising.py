@@ -144,11 +144,16 @@ def state(db):
 def history(db):
     last = datetime.now(PARIS).date()
     start, end = period_bounds(last - timedelta(days=29), last)
-    events = db.execute(select(Interaction.type, Interaction.data["placement"].as_string(),
-                               func.count()).where(Interaction.type.in_(("adImpression", "adClick")),
-                               Interaction.timestamp >= start.replace(tzinfo=None),
-                               Interaction.timestamp < end.replace(tzinfo=None))
-                        .group_by(Interaction.type, Interaction.data["placement"].as_string())).all()
+    # Group projected columns, not two separately bound JSON expressions.
+    # PostgreSQL treats the JSON-key placeholders in SELECT and GROUP BY
+    # as different expressions even when their bound values are identical.
+    observed = select(Interaction.type.label("event_type"),
+                      Interaction.data["placement"].as_string().label("placement")).where(
+        Interaction.type.in_(("adImpression", "adClick")),
+        Interaction.timestamp >= start.replace(tzinfo=None),
+        Interaction.timestamp < end.replace(tzinfo=None)).subquery()
+    events = db.execute(select(observed.c.event_type, observed.c.placement, func.count()).group_by(
+        observed.c.event_type, observed.c.placement)).all()
     counts = {(kind, place): n for kind, place, n in events}
     return dict(from_date=(last-timedelta(days=29)).isoformat(), to_date=last.isoformat(),
                 impressions={p: counts.get(("adImpression", p), 0) for p in ("splash", "station")},

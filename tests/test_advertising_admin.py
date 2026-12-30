@@ -161,3 +161,31 @@ def test_public_campaign_query_does_not_read_image_blob(client, database):
         event.remove(database, "before_cursor_execute", capture)
     assert any("ad_campaign" in sql for sql in queries)
     assert all("image_data" not in sql for sql in queries)
+
+def test_advertising_history_groups_projected_columns(client, database):
+    """Regression: real PG rejects separately bound JSON expressions in GROUP BY."""
+    from sqlalchemy.dialects import postgresql
+    from routes.advertising import history
+    from models import Interaction
+    from datetime import datetime, timezone, timedelta
+    from sqlalchemy import event
+    with Session(database) as db:
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        for placement, kind, age in (("splash", "adImpression", 1), ("station", "adImpression", 0),
+                                     ("station", "adClick", 0), ("station", "adClick", 0),
+                                     ("splash", "adClick", 31)):
+            db.add(Interaction(type=kind, user_id=str(uuid4()), page="/", data={"placement": placement},
+                               timestamp=now-timedelta(days=age)))
+        db.commit()
+        compiled=[]
+        def record(conn, clause, multi, params, execution_options):
+            compiled.append(str(clause.compile(dialect=postgresql.dialect())))
+        event.listen(database, "before_execute", record)
+        try:
+            result = history(db)
+        finally:
+            event.remove(database, "before_execute", record)
+    assert result["impressions"] == {"splash": 1, "station": 1}
+    assert result["clicks"] == {"splash": 0, "station": 2}
+    assert "GROUP BY anon_1.event_type, anon_1.placement" in compiled[-1]
+    assert compiled[-1].count("interactions.data") == 1
