@@ -145,7 +145,7 @@ async function updatePriceGraph(data) {
   graph.removeAllListeners?.('plotly_click');
   graph.on('plotly_click',event=>{
     const index=event.points[0]?.pointIndex;if(!Number.isInteger(index))return;
-    document.getElementById('historyDate').value=String(index);updateStationDetails(data,index);
+    document.getElementById('historyDate').value=String(index);window.FuelPicker?.sync(document.getElementById('historyDate'));updateStationDetails(data,index);
   });
 }
 function dateLabel(date){const d=new Date(date);return Number.isNaN(d.getTime())?String(date||''):d.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});}
@@ -268,6 +268,9 @@ createMap()
 
 // Filtres
 const zoneSelect=document.getElementById('zoneSelect');
+window.FuelPicker?.enhance(fuelSelect,'Carburant');
+window.FuelPicker?.enhance(zoneSelect,'Zone géographique',{searchable:true});
+window.FuelPicker?.enhance(document.getElementById('historyDate'),'Date du relevé');
 zoneSelect.addEventListener('change',()=>{currentSelectedZone=zoneSelect.value;loadOverviewData();});
 document.getElementById('historyDate').addEventListener('change',event=>{if(currentRecap)updateStationDetails(currentRecap,Number(event.target.value));});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(currentRecap)updatePriceGraph(currentRecap);});

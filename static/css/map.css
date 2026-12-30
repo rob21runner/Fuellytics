@@ -492,3 +492,43 @@
 /* The expanded mobile sheet must own its entire surface. The detached GPS
    control otherwise intercepts the close button at the sheet's top edge. */
 @media(max-width:640px){.map-page #historyBox.expanded{z-index:1110}}
+
+
+/* One control height and corner family for the search row. The label is
+   within the trigger's hit area without reducing its 44px inner target. */
+.map-page #fuelPicker{height:46px;min-height:46px;padding:0}
+.map-page #fuelPickerLabel{position:absolute;top:5px;left:8px;line-height:11px;pointer-events:none}
+.map-page #fuelTrigger{height:44px;min-height:44px;padding:13px 8px 0;gap:4px;line-height:1.15}
+.map-page #fuelValue{min-width:0;white-space:nowrap}
+.map-page #searchForm,.map-page #locateMe{height:46px;min-height:46px}
+.map-page #searchButton{width:44px;flex-shrink:0}
+.map-page #locateMe{border-radius:var(--fuel-control-radius,9px);display:flex;align-items:center;justify-content:center;gap:5px}
+.map-page #fuelMenu:not([hidden]),.map-page #fuelMenu.opens-above:not([hidden]){
+ transform-origin:var(--map-fuel-menu-origin,top left);overscroll-behavior:contain;
+ scrollbar-width:thin;scrollbar-color:var(--map-border) transparent;
+}
+.map-page .fuel-option{min-height:44px}
+.map-page .fuel-option[aria-selected=true]::after{content:"";width:12px;height:7px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg);margin-right:3px;flex-shrink:0}
+.map-page #fuelTrigger:active,.map-page #searchButton:active,.map-page #locateMe:active{filter:brightness(.93)}
+@media(max-width:640px){
+ .map-page #mapHeader{grid-template-columns:minmax(76px,.72fr) minmax(0,1fr) 88px}
+ .map-page #fuelTrigger{padding:0 6px;gap:3px}
+ .map-page #locateMe{height:44px;min-height:44px;display:grid;gap:0}
+}
+
+@media(max-width:350px){.map-page #mapHeader{grid-template-columns:minmax(76px,.62fr) minmax(0,1fr) 88px}}
+
+
+/* Preserve the drawer composition during loading: identity, price card,
+   adjacent fuel cards and a reserved footer action; no fake price text. */
+.map-page .station-skeleton{gap:12px;padding:0 0 12px}
+.map-page .skeleton-station-header{display:flex;align-items:center;gap:10px}
+.map-page .skeleton-station-header .skeleton-brand{height:42px;width:48px;flex-shrink:0;border-radius:9px}
+.map-page .skeleton-station-copy{display:grid;min-width:0;gap:6px;flex:1}
+.map-page .skeleton-station-copy .identity{height:24px;width:90%}
+.map-page .skeleton-station-price{display:grid;gap:8px;padding:12px;border:1px solid var(--map-border);border-radius:12px}
+.map-page .skeleton-station-price .price{height:35px;width:55%}
+.map-page .skeleton-station-fuels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.map-page .skeleton-station-fuels>span{height:52px;width:100%}
+.map-page .station-action-placeholder{height:44px;width:100%;border-radius:11px;background:var(--fuel-field)}
+.map-page .station-retry{padding:10px 14px;min-height:44px;border:1px solid var(--map-border);border-radius:9px;background:var(--fuel-field);color:var(--map-accent);font-weight:600}

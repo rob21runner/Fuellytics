@@ -50,7 +50,7 @@ def render_public_template(name,path):
     title=unescape(re.search(r"<title>(.*?)</title>",html).group(1))
     description=unescape(re.search(r'<meta name="description" content="([^"]*)"',html).group(1))
     html=html.replace("</body>",'<script src="/static/js/daily-audience.js?v=1" defer></script></body>')
-    html=html.replace("</head>",'<link rel="stylesheet" href="/static/css/audience-choice.css?v=3"></head>').replace("</body>",'<script src="/static/js/audience-choice.js?v=2"></script></body>')
+    html=html.replace("</head>",'<link rel="stylesheet" href="/static/css/audience-choice.css?v=4"></head>').replace("</body>",'<script src="/static/js/audience-choice.js?v=2"></script></body>')
     return apply_public_chrome(html,path).replace("<!-- PUBLIC_METADATA -->",metadata(title,description,cities.canonical_origin(),path)).replace("<!-- PUBLIC_MAP_CONFIG -->",map_config())
 
 app.include_router(cities.router)

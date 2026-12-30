@@ -129,7 +129,7 @@ def render(title, description, body, canonical=None, indexable=True, status=200,
         robots="" if indexable else '<meta name="robots" content="noindex,follow">'
     )
     if status == 200:
-        html = html.replace("</head>", '<link rel="stylesheet" href="/static/css/audience-choice.css?v=3"></head>').replace("</body>", '<script src="/static/js/audience-choice.js?v=2"></script><script src="/static/js/daily-audience.js?v=1" defer></script></body>')
+        html = html.replace("</head>", '<link rel="stylesheet" href="/static/css/audience-choice.css?v=4"></head>').replace("</body>", '<script src="/static/js/audience-choice.js?v=2"></script><script src="/static/js/daily-audience.js?v=1" defer></script></body>')
     return HTMLResponse(html, status_code=status, headers={"Cache-Control": "public, max-age=30" if status == 200 else "no-store"})
 
 

@@ -1,32 +1,41 @@
 /* Same select-only control as the map service picker; popover is rendered
    above scroll containers, at the exact origin of its trigger. */
-.map-page .fuel-form-picker{position:relative;min-width:0;width:100%}
-.map-page .fuel-form-picker[hidden],.map-page .fuel-picker-native,.map-page .fuel-picker-menu[hidden]{display:none!important}
-.map-page .fuel-picker-trigger{
+.fuel-ui .fuel-form-picker{position:relative;min-width:0;width:100%}
+.fuel-ui .fuel-form-picker[hidden],.fuel-ui .fuel-picker-native,.fuel-ui .fuel-picker-menu[hidden]{display:none!important}
+.fuel-ui .fuel-picker-trigger{
     display:flex;align-items:center;justify-content:space-between;gap:12px;
     width:100%;min-height:44px;margin:0;padding:8px 12px;border:1px solid var(--map-border);
     border-radius:var(--fuel-control-radius,9px);background:var(--fuel-field,var(--map-surface));color:var(--map-ink);
     font:600 14px/1.35 Inter,system-ui,sans-serif;text-align:left;white-space:normal;
     cursor:pointer;transition:border-color .15s,background-color .15s
 }
-.map-page .fuel-picker-trigger[aria-expanded=true]{border-color:var(--map-accent)}
-.map-page .fuel-picker-trigger:disabled{opacity:.55;cursor:default}
+.fuel-ui .fuel-picker-trigger[aria-expanded=true]{border-color:var(--map-accent)}
+.fuel-ui .fuel-picker-trigger:disabled{opacity:.55;cursor:default}
 .fuel-picker-trigger svg{flex-shrink:0;transition:transform .15s}
 .fuel-picker-trigger[aria-expanded=true] svg{transform:rotate(180deg)}
-.map-page .fuel-picker-menu{
+.fuel-ui .fuel-picker-menu{
     box-sizing:border-box;margin:6px 0 0;padding:5px;border:1px solid var(--map-border);
     border-radius:11px;background:var(--map-surface);color:var(--map-ink);box-shadow:0 7px 24px #183d4838;
     overflow:auto;overscroll-behavior:contain;max-height:264px;transform-origin:top left;animation:menu-reveal .15s ease-out both;
     scrollbar-width:thin;scrollbar-color:var(--map-border) transparent
 }
-.map-page .fuel-picker-menu[popover]{position:fixed;inset:auto;margin:0}
-.map-page .fuel-picker-menu.opens-above{transform-origin:bottom left}
-.map-page .fuel-picker-option{
+.fuel-ui .fuel-picker-menu[popover]{position:fixed;inset:auto;margin:0}
+.fuel-ui .fuel-picker-menu.opens-above{transform-origin:bottom left}
+.fuel-ui .fuel-picker-option{
     display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;
     padding:8px 10px;border:0;border-radius:7px;background:transparent;color:var(--map-ink);
     font:500 14px/1.35 Inter,system-ui,sans-serif;text-align:left;white-space:normal;cursor:pointer
 }
-.map-page .fuel-picker-option:hover,.map-page .fuel-picker-option.is-active{background:var(--fuel-field);outline:1px solid var(--map-border);outline-offset:-1px}
-.map-page .fuel-picker-option[aria-selected=true]{background:var(--fuel-selected);color:var(--fuel-selected-ink);font-weight:700}
-.map-page .fuel-picker-option[aria-selected=true]::after{content:"";width:12px;height:7px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg);margin-right:3px;flex-shrink:0}
-.map-page .fuel-picker-option[aria-disabled=true]{opacity:.5;cursor:default}
+.fuel-ui .fuel-picker-option:hover,.fuel-ui .fuel-picker-option.is-active{background:var(--fuel-field);outline:1px solid var(--map-border);outline-offset:-1px}
+.fuel-ui .fuel-picker-option[aria-selected=true]{background:var(--fuel-selected);color:var(--fuel-selected-ink);font-weight:700}
+.fuel-ui .fuel-picker-option[aria-selected=true]::after{content:"";width:12px;height:7px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg);margin-right:3px;flex-shrink:0}
+.fuel-ui .fuel-picker-option[aria-disabled=true]{opacity:.5;cursor:default}
+
+.fuel-ui .fuel-picker-trigger>span{min-width:0;overflow-wrap:anywhere}
+.fuel-ui .fuel-picker-option[hidden]{display:none!important}
+.fuel-ui .fuel-picker-search-panel:not([hidden]){display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.fuel-picker-search-panel .fuel-picker-search{flex:none;box-sizing:border-box;width:100%;min-width:0;height:44px;padding:8px 10px;border:1px solid var(--map-border);border-radius:8px;background:var(--fuel-field);color:var(--map-ink);font:500 16px/1.3 Inter,system-ui,sans-serif}
+.fuel-picker-search-panel .fuel-picker-results{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--map-border) transparent}
+.fuel-picker-empty{padding:9px;margin:0;color:var(--map-muted);font-size:13px}
+.public-page .fuel-picker-trigger{height:44px;min-height:44px;font-size:14px}
+.public-page .field .fuel-picker-trigger>span{color:inherit;font:inherit;letter-spacing:normal;text-transform:none;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}

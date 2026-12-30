@@ -8,9 +8,9 @@ const origin=process.argv[2];
   for(const viewport of [{width:1920,height:944},{width:402,height:874},{width:320,height:650}])for(const colorScheme of ['light','dark']){
    const mobile=viewport.width<500;
    const context=await browser.newContext({viewport,colorScheme,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:mobile?3:1,reducedMotion:'reduce'});
-   const page=await context.newPage(),errors=[],payloads=[];
+   const page=await context.newPage(),errors=[],payloads=[];let stationAttempts=0,releaseStation;const firstStationGate=new Promise(r=>releaseStation=r);
    page.on('pageerror',error=>errors.push(error.message));
-   await page.route('**/*',route=>{
+   await page.route('**/*',async route=>{
     const url=new URL(route.request().url()),path=url.pathname;
     if(url.hostname==='geo.api.gouv.fr'){
       const city=(nom,coords,dep)=>({nom,centre:{coordinates:coords},codeDepartement:dep});
@@ -20,6 +20,7 @@ const origin=process.argv[2];
       return route.fulfill({json:{code:'Ok',waypoints:[{location:[5.44,43.53]},{location:[5.5,43.53]}],routes:[{distance:12000,duration:900,legs:[{}],geometry:{type:'LineString',coordinates:[[5.44,43.53],[5.5,43.53]]}}]}});
     }
     if(url.origin!==origin)return route.fulfill({status:204,body:''});
+    if(path==='/stations/1'&&++stationAttempts===1){await firstStationGate;return route.fulfill({status:503,body:'unavailable'});}
     if(path==='/trips/corridor')return route.fulfill({json:{stations:[],truncated:false}});
     if(/\/stations\/\d+\/reports$/.test(path)&&route.request().method()==='POST'){
       payloads.push(route.request().postDataJSON());return route.fulfill({status:201,json:{received:true}});
@@ -27,6 +28,8 @@ const origin=process.argv[2];
     return route.continue();
    });
    await page.goto(origin+'/#fuel=SP95&lat=48.85&lon=2.35&station=1',{waitUntil:'domcontentloaded'});
+   await page.locator('#stationInfo[aria-busy=true] .station-skeleton').waitFor();releaseStation();
+   await page.locator('#retryStation').waitFor();await page.locator('#retryStation').click();
    await page.getByRole('button',{name:'Proposer une correction de position',exact:true}).click();
    const dialog=page.locator('#stationReport'), scroll=dialog.locator('.report-scroll'), footer=dialog.locator('.report-actions');
    await dialog.locator('#reportLocationMap .leaflet-marker-icon').waitFor();
@@ -75,6 +78,7 @@ const origin=process.argv[2];
    await page.locator('#closeStation').click();
    await page.locator('#showRoute').click();
    const routeDialog=page.locator('#routeSearch'),detour=routeDialog.getByRole('combobox',{name:/Détour maximal/});
+   if(mobile){const rb=await routeDialog.boundingBox();assert(Math.abs(rb.y+rb.height-viewport.height)<=1,JSON.stringify(rb));}
    await (mobile?detour.tap():detour.click());const detourMenu=routeDialog.locator('#routeDetourMenu');
    const db=await detourMenu.boundingBox(),tb=await detour.boundingBox();
    const inputBox=await routeDialog.locator('#routeDestination').boundingBox();

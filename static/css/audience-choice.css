@@ -5,3 +5,10 @@
 .map-page:has(dialog[open]) .audience-choice{display:none}
 
 .audience-choice-actions button:last-child{grid-column:1/-1}
+
+
+/* Editorial pages have no floating map dock. Keep the optional notice low
+   and above Leaflet controls, with a non-modal, dismissible surface. */
+body:not(.map-page) .audience-choice{z-index:1300;bottom:20px}
+body:not(.map-page):has(dialog[open]) .audience-choice{display:none}
+@media(max-width:640px){body:not(.map-page) .audience-choice{bottom:max(12px,env(safe-area-inset-bottom))}}

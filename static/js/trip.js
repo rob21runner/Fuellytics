@@ -152,7 +152,7 @@
             section.open=!section.open;
             if(section.open){
                 if(matchMedia('(max-width:640px)').matches&&!document.getElementById('historyBox').classList.contains('expanded'))document.getElementById('panelHandle').click();
-                requestAnimationFrame(()=>section.scrollIntoView({block:'start',behavior:'smooth'}));
+                requestAnimationFrame(()=>section.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
             }
         });
         section.addEventListener('toggle',()=>button.setAttribute('aria-expanded',String(section.open)));
