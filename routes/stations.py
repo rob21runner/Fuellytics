@@ -13,6 +13,7 @@ from models import Station, StationFuelCurrent, Prix
 from station_opening import opening_status
 from station_services import SERVICE_GROUPS, has_service
 from map_stats import recap_for, station_comparison
+from station_seo import station_path
 
 router = APIRouter(prefix="/stations", tags=["stations"])
 log = logging.getLogger("fuellytics.stations")
@@ -181,7 +182,7 @@ def station_detail(station_id: int, response: Response, db: Session = Depends(ge
     station, fuels, history = decode_snapshot(rows)
     response.headers["Cache-Control"] = "public, max-age=15"
     response.headers["Server-Timing"] = f"app;dur={(perf_counter() - started) * 1000:.2f}"
-    return {"id": station.id, "brand": station.brand_name, "address": station.adresse,
+    return {"id": station.id, "seo_path": station_path(station), "brand": station.brand_name, "address": station.adresse,
             "brand_source": station.brand_source, "brand_confidence": station.brand_confidence,
             "brand_updated_at": utc(station.brand_updated_at),
             "postal_code": station.cp, "city": station.ville,

@@ -24,7 +24,7 @@ self.addEventListener('fetch', event => {
     if (request.mode !== 'navigate' || request.method !== 'GET') return;
     const url = new URL(request.url);
     if (url.origin !== self.location.origin ||
-        !(/^\/(overview|about)?$/.test(url.pathname) || /^\/(prix-carburant|station)(?:\/|$)/.test(url.pathname))) return;
+        !(/^\/(overview|about)?$/.test(url.pathname) || /^\/(prix-carburant|station|station-service)(?:\/|$)/.test(url.pathname))) return;
     // Keep fuel data and personalized HTML out of Cache Storage.
     event.respondWith(fetch(request).catch(async () => {
         const offline = await caches.match(OFFLINE, {cacheName: CACHE});

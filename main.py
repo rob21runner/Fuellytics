@@ -14,7 +14,7 @@ load_dotenv(dotenv_path="./.env")
 from routes import stations, track, admin, recap, trips, account, cities, reports, push, sharing, admin_setup, advertising
 from db import engine, get_db
 from audience_counts import schedule as count_page
-from routes import audience
+from routes import audience, station_pages
 from sqlalchemy.orm import Session
 from logger import log_status, log_info_start, log_error
 
@@ -40,7 +40,7 @@ async def private_account_responses(request,call_next):
                          '/admin','/api/admin/','/price-notifications/')) or
             (path.startswith('/stations/') and path.endswith('/reports'))):
         account.private(response)
-    if not indexing_enabled() or (path not in ("/","/overview","/about") and not path.startswith("/prix-carburant")):
+    if not indexing_enabled() or (path not in ("/","/overview","/about") and not path.startswith(("/prix-carburant", "/station-service/"))):
         response.headers["X-Robots-Tag"]="noindex, nofollow"
     return response
 
@@ -68,6 +68,7 @@ app.include_router(account.router)
 app.include_router(reports.router)
 app.include_router(push.router)
 app.include_router(sharing.router)
+app.include_router(station_pages.router)
 
 favicon_path = 'favicon.ico'
 

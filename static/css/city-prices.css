@@ -97,3 +97,5 @@ h3 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
         --city-positive: #94d3b1; --city-warning: #efb58a;
     }
 }
+
+.city-station .station-detail-link{display:inline-flex;align-items:center;min-height:44px;font-size:13px;font-weight:600;overflow-wrap:anywhere}

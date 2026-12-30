@@ -1,0 +1,26 @@
+/* Editorial station page: no map or chart download required to read prices.
+   Uses the same Fuellytics surface, accessible focus and dark theme as city pages. */
+.station-page .station-crumbs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--city-muted);margin-bottom:14px}
+.station-page .station-crumbs a{display:inline-flex;align-items:center;min-height:44px}
+.station-page .station-identity-card{padding:clamp(16px,3vw,26px);background:var(--city-surface);border:1px solid var(--city-border);border-radius:var(--fuel-radius);box-shadow:var(--fuel-shadow)}
+.station-page .station-identity-card p,.station-page address{margin:8px 0;color:var(--city-muted);overflow-wrap:anywhere}
+.station-page address{font-style:normal}
+.station-page .station-kicker{font-size:.77rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.station-page .station-opening{margin-top:12px;font-weight:600}
+.station-page .station-price-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,268px),1fr));gap:10px;padding:0;list-style:none;margin:0}
+.station-page .station-price-item{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;scroll-margin:20px;min-width:0;background:var(--city-surface);border:1px solid var(--city-border);border-radius:var(--fuel-radius);padding:14px}
+.station-page .station-price-item:target{outline:2px solid var(--city-accent);outline-offset:3px}
+.station-page .station-fuel-title{font-size:1.04rem;display:block;font-weight:700}
+.station-page .station-price-value{font-size:1.35rem;font-variant-numeric:tabular-nums;font-weight:750;display:block;white-space:nowrap;margin-top:3px}
+.station-page .station-price-state{font-size:13px;overflow-wrap:anywhere;color:var(--city-muted)}
+.station-page .station-price-state.fresh{color:var(--city-positive);font-weight:600}
+.station-page .station-price-state.warning{color:var(--city-warning);font-weight:600}
+.station-page .station-price-item time{font-size:12px;display:block;color:var(--city-muted);margin-top:3px}
+.station-page .station-price-map,.station-page .station-city-link{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-align:center;padding:7px 10px;border:1px solid var(--city-border);border-radius:var(--fuel-control-radius);text-decoration:none;font-size:.81rem;font-weight:650;flex-shrink:0}
+.station-page .station-price-map:hover,.station-page .station-city-link:hover{background:var(--fuel-field)}
+.station-page .station-citys{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.station-page .station-source{margin-top:22px;font-size:13px;color:var(--city-muted);overflow-wrap:anywhere}
+.station-page .station-source a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:360px){.station-page .station-price-item{gap:7px;padding:12px}.station-page .station-price-map{padding-inline:6px}}
+
+.station-page .station-price-item>div{min-width:0;flex:1}

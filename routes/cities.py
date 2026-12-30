@@ -29,6 +29,7 @@ from models import Station, StationFuelCurrent
 from monetization import public_url
 from public_pages import metadata, public_header, indexing_enabled
 from station_opening import opening_status
+from station_seo import station_path, station_sitemap_paths
 
 router = APIRouter(tags=["city prices"])
 PARIS = ZoneInfo("Europe/Paris")
@@ -230,11 +231,13 @@ def price_row(station, status, fuel, rank):
     if usable_location(station.latitude, station.longitude):
         href = map_url(fuel, station.latitude, station.longitude, station.id)
         name = f'<a href="{escape(href)}">{name}<span class="sr-only"> sur la carte</span></a>'
+    detail_href = station_path(station) + "#" + fuel.lower()
+    detail_link = f'<a class="station-detail-link" href="{escape(detail_href, quote=True)}">Prix et détails de la station</a>'
     opening = opening_status(station)
     hours = escape(opening["opening_label"] or "") if opening["opening_state"] != "unknown" else ""
     return f"""
         <li class="city-station">
-            <div><h3>{name}</h3><span>{address}</span><small>{hours}</small></div>
+            <div><h3>{name}</h3><span>{address}</span><small>{hours}</small>{detail_link}</div>
             <div class="city-station-price"><strong>{price_label}</strong>
                 <span class="city-state state-{rank}">{state}</span>{time}</div>
         </li>"""
@@ -320,18 +323,47 @@ def city_trend(response: Response, name: str = URLPath(max_length=180), fuel: st
     return observations(db, city, code)
 
 
-@router.get("/sitemap.xml", include_in_schema=False)
-def sitemap(db: Session = Depends(get_db)):
-    cities, _ = catalog.read(db)
-    root = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
-    origin = canonical_origin()
+SITEMAP_LIMIT = 45000
+SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
+
+def sitemap_paths(db):
+    city_map, _ = catalog.read(db)
     paths = ["/", "/overview", "/about", "/prix-carburant"]
-    paths.extend(city_url(city, fuel) for city in cities.values() for fuel in FUELS if city.fuels.get(fuel))
-    for path in paths:
-        ET.SubElement(ET.SubElement(root, "url"), "loc").text = origin + path
+    paths.extend(city_url(city, fuel) for city in city_map.values() for fuel in FUELS if city.fuels.get(fuel))
+    paths.extend(station_sitemap_paths(db))
+    return list(dict.fromkeys(paths))
+
+def xml_response(root):
     return Response(ET.tostring(root, encoding="utf-8", xml_declaration=True), media_type="application/xml",
                     headers={"Cache-Control": "public, max-age=300"})
 
+def sitemap_urls(paths):
+    root = ET.Element("urlset", xmlns=SITEMAP_NS)
+    origin = canonical_origin()
+    for path in paths:
+        ET.SubElement(ET.SubElement(root, "url"), "loc").text = origin + path
+    return xml_response(root)
+
+@router.get("/sitemap.xml", include_in_schema=False)
+def sitemap(db: Session = Depends(get_db)):
+    paths = sitemap_paths(db)
+    if len(paths) <= SITEMAP_LIMIT:
+        return sitemap_urls(paths)
+    root = ET.Element("sitemapindex", xmlns=SITEMAP_NS)
+    origin = canonical_origin()
+    for page in range((len(paths) + SITEMAP_LIMIT - 1) // SITEMAP_LIMIT):
+        ET.SubElement(ET.SubElement(root, "sitemap"), "loc").text = f"{origin}/sitemaps/places/{page + 1}.xml"
+    return xml_response(root)
+
+@router.get("/sitemaps/places/{page}.xml", include_in_schema=False)
+def sitemap_part(page: int, db: Session = Depends(get_db)):
+    if page <= 0:
+        raise HTTPException(404, "Sitemap introuvable")
+    paths = sitemap_paths(db)
+    start = (page - 1) * SITEMAP_LIMIT
+    if len(paths) <= SITEMAP_LIMIT or start >= len(paths):
+        raise HTTPException(404, "Sitemap introuvable")
+    return sitemap_urls(paths[start:start + SITEMAP_LIMIT])
 
 @router.get("/static/sitemap.xml", include_in_schema=False)
 def old_sitemap():

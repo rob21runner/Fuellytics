@@ -7,6 +7,12 @@
     const status = document.getElementById('stationShareStatus');
     const copy = document.getElementById('copyStationLink');
     const share = document.getElementById('systemShareStation');
+    const open = document.createElement('a');
+    open.className = 'favorites-retry station-share-open';
+    open.textContent = 'Ouvrir la fiche web';
+    open.hidden = true;
+    open.addEventListener('click', () => dialog.close());
+    status.before(open);
     let payload = null;
     let active = null;
 
@@ -30,6 +36,8 @@
         active = payload;
         summary.textContent = active.title;
         link.value = active.url;
+        open.href = active.url;
+        open.hidden = false;
         status.textContent = '';
         share.hidden = !supportsShare(active);
         dialog.showModal();
@@ -71,7 +79,9 @@
             }
             const title = [station.brand || 'Station-service', station.city, window.FuelMap.names[fuel]]
                 .filter(Boolean).join(' · ');
-            payload = {title, url: new URL(`/station/${station.id}/${fuel.toLowerCase()}`, location.origin).href};
+            const canonical = typeof station.seo_path === 'string' && /^\/station-service\/\d+\/[a-z0-9-]+$/.test(station.seo_path)
+                ? station.seo_path : `/station-service/${station.id}`;
+            payload = {title, url: new URL(`${canonical}#${fuel.toLowerCase()}`, location.origin).href};
             button.hidden = false;
         }
     };

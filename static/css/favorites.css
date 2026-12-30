@@ -23,3 +23,5 @@
 .price-alert-hit {font-size:12px;font-weight:600;line-height:1.5;margin:0 0 7px;padding:7px 10px;border-radius:8px;background:#087f4f12;color:#087f4f;}
 .price-alert-hit[hidden],.price-alert-form button[hidden] {display:none;}
 .favorite-notifications button[hidden] {display:none;}
+
+.station-share-open{display:flex;align-items:center;justify-content:center;text-align:center;margin-top:8px;min-height:44px;text-decoration:none;font-size:13px;font-weight:650}.station-share-open[hidden]{display:none}.station-share-open:focus-visible{outline:3px solid var(--map-accent,#176f80);outline-offset:2px}
