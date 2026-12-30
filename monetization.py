@@ -23,7 +23,7 @@ def settings():
     valid_origin = origin.scheme in ('http','https') and bool(origin.hostname) and not origin.username and not origin.query and not origin.fragment and origin.path == ''
     live = mode == 'live'
     ready = (valid_origin and len(os.getenv('APP_SECRET', '')) >= 32 and mode in ('test','live')
-             and key.startswith('sk_live_' if live else 'sk_test_') and bool(os.getenv('STRIPE_WEBHOOK_SECRET')))
+             and key.startswith('sk_live_' if live else 'sk_test_') and os.getenv('STRIPE_WEBHOOK_SECRET','').startswith('whsec_'))
     if live:
         ready = ready and origin.scheme == 'https' and os.getenv('LIVE_PAYMENTS_ENABLED') == 'true'
     return dict(mode=mode, ready=bool(ready), livemode=live)
