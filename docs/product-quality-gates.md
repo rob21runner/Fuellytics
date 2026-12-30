@@ -25,7 +25,7 @@ Ce document reprend le référentiel RobCorp du 30 décembre 2026. Vérifier tou
 ## 5. SEO
 - Chaque page publique utile : titre et description spécifiques, H1 réel, H2/H3 logiques, URL descriptive et canonical, Open Graph/Twitter, image pertinente, alt pour contenu signifiant, liens internes et fil d'Ariane si profond.
 - Sitemap automatique, robots cohérent avec le paramètre d'indexation, JSON-LD factuel (pas de fausses informations ni de promesses de rich results), 404 réelle, 301 pour variations/anciennes URL équivalentes. HTML SSR pour les pages à référencer.
-- Pas de multiplication de pages minces ou de duplicats pour le référencement. Indexer uniquement le domaine de production validé ; comptes/admin/checkoutAPI privés et environnement V2 de test restent noindex.
+- Pas de multiplication de pages minces ou de duplicats pour le référencement. Indexer uniquement le domaine de production validé ; comptes/admin/checkout/API privés et environnement V2 de test restent noindex.
 - Si plusieurs langues existent : URL distinctes, hreflang, texte et canonical corrects. Pas d'hreflang artificiel pour un site uniquement FR.
 - Favicon/identité, Search Console et Bing : soumettre sitemap canonique après validation, contrôler la couverture et les exemples. Aucun référencement garanti.
 
