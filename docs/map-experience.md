@@ -129,9 +129,7 @@ a fictitious variation. Time spacing follows source dates when available.
 Services/opening information is collapsed by default. Source strings
 are rendered as text/escaped markup, including OSM names and services.
 
-The splash closes as soon as the map code is usable. It does not wait for
-statistics, advertisements, the window load event or a minimum two-second
-timer. The app requests geolocation immediately on opening. The browser prompts
+The V1 branded splash logo fades and zooms in over 1.2 seconds. It starts to fade out after two seconds, independent of map/GPS/statistics/advertising or the window load event; it is dismissed by 2.8 seconds and CSS independently hides it if JavaScript fails. Pointer, keyboard navigation or Escape may dismiss it sooner, and reduced motion skips it. The intro never displays ads. The app requests geolocation immediately on opening. The browser prompts
 when permission is undecided, and acceptance centers the map at zoom 13 with a
 blue position dot. A previously granted permission centers automatically; a
 previously blocked permission remains governed by the browser. Refusal or a

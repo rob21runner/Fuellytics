@@ -43,9 +43,9 @@
         $('adReset').hidden=original.source!=='dashboard';
         const m=data.metrics;
         $('adImpressions').textContent=number.format(m.impressions.splash+m.impressions.station);
-        $('adImpressionDetail').textContent=number.format(m.impressions.splash)+' démarrage · '+number.format(m.impressions.station)+' fiches';
+        $('adImpressionDetail').textContent=number.format(m.impressions.splash)+' démarrage (historique) · '+number.format(m.impressions.station)+' fiches';
         $('adClicks').textContent=number.format(m.clicks.splash+m.clicks.station);
-        $('adClickDetail').textContent=number.format(m.clicks.splash)+' démarrage · '+number.format(m.clicks.station)+' fiches';
+        $('adClickDetail').textContent=number.format(m.clicks.splash)+' démarrage (historique) · '+number.format(m.clicks.station)+' fiches';
         $('adPeriod').textContent='30 derniers jours · jusqu’au '+new Date(m.to_date+'T12:00:00').toLocaleDateString('fr-FR');
         preview();status('');
         $('adContent').hidden=false;

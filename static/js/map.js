@@ -953,9 +953,7 @@ setInterval(()=>{if (!document.hidden) {clearZones();fetchStations(true);}},6000
 trackPageView('map');
 const sessionStart = Date.now();
 window.addEventListener('pagehide',()=>{if(analyticsAllowed())navigator.sendBeacon(`${API_BASE_URL}/track`,new Blob([JSON.stringify({type:'leave',page:'map',userId:getAnalyticsUserId(),data:{durationMs:Date.now()-sessionStart}})],{type:'application/json'}));});
-// The map is usable immediately; network statistics and optional ads do not
-// impose a minimum splash duration or wait for the window load event.
-document.getElementById('splashScreen').classList.add('hidden');
+// The map, data loading and GPS initialise underneath the independent branded intro.
 const initialNavigation = navigationVersion;
 fetchStations().then(() => {
     if (sharedView.station && navigationVersion === initialNavigation && selectedId === null) {

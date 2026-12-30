@@ -49,7 +49,6 @@
             const box = entry.target;
             const placement = box.dataset.adPlacement;
             if (observed.get(placement) !== box || !box.isConnected) continue;
-            if (placement === 'splash' && box.closest('#splashScreen')?.classList.contains('hidden')) continue;
             const key = box.dataset.adScope;
             if (entry.intersectionRatio < .5 || document.hidden || !analytics() ||
                 typeof window.trackEvent !== 'function' || lastImpression.get(placement) === key) continue;
@@ -74,7 +73,7 @@
         }
     });
     function slot(placement){
-        if(config.ad_free||!config.campaign)return null;
+        if(placement!=='station'||config.ad_free||!config.campaign)return null;
         const ad=config.campaign,box=document.createElement('aside');box.className='ad-slot';box.dataset.adPlacement=placement;box.setAttribute('aria-label','Publicité');
         const label=document.createElement('small');label.textContent='Publicité';
         const link=document.createElement('a');link.href=ad.url;link.target='_blank';link.rel='sponsored noopener noreferrer';link.referrerPolicy='no-referrer';
@@ -90,11 +89,6 @@
         container.querySelector('[data-ad-placement=station]')?.remove();
         const ad=slot('station');if(ad)container.append(ad);
         observeSlot('station', ad, container.dataset.adScope || '0');
-    }
-    const splash=document.getElementById('splashScreen');
-    if(splash&&!splash.classList.contains('hidden')){
-        const ad=slot('splash');if(ad)splash.append(ad);
-        observeSlot('splash', ad, 'splash');
     }
     document.addEventListener('visibilitychange',async()=>{
         if(document.hidden||!document.getElementById('map'))return;

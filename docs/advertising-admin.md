@@ -8,7 +8,7 @@
    image déjà déployé sous `/static/ads/`.
 3. Vérifier l'aperçu. Cocher « Diffuser la campagne » et enregistrer. L'état affiché
    distingue le brouillon de l'état effectivement sauvegardé.
-4. Un navigateur anonyme peut afficher le sponsor sur le splash et au bas d'une
+4. Un navigateur anonyme peut afficher le sponsor uniquement au bas d’une
    fiche de station. Un appareil ayant un achat Sans Pub confirmé n'en reçoit pas.
 5. Pour suspendre, décocher et enregistrer ; la campagne reste éditable.
 

@@ -40,6 +40,7 @@ const tile='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><re
     return {zoom:map.getZoom(),center:map.getCenter(),zooms:geoZooms.slice(),w:rect.width,h:rect.height,anchorError:Math.hypot(rect.left+rect.width/2-m.left-p.x,rect.top+rect.height/2-m.top-p.y),color:style.backgroundColor,border:style.borderTopWidth,filter:style.filter,ring:!!userAccuracy&&map.hasLayer(userAccuracy),tiles:levels,animation:!!map._animatingZoom,controlsBlur:getComputedStyle(document.querySelector('#controls')).backdropFilter,splash:getComputedStyle(document.querySelector('#splashScreen')).display};
    });
    await waitForTiles();
+   await page.locator('#splashScreen').waitFor({state:'hidden',timeout:4000});
    const launch=await snapshot();
    assert.deepEqual(launch.zooms,[13]);assert.equal(launch.ring,true);assert.equal(launch.color,'rgb(0, 122, 255)');
    assert.ok(launch.w===20&&launch.h===20&&launch.anchorError<=1&&launch.filter==='none'&&launch.border==='3px'&&launch.controlsBlur==='none'&&launch.splash==='none');

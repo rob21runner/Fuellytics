@@ -751,24 +751,14 @@ This is a major differentiator and should be prioritized above cosmetic secondar
 
 Goal: monetize without making the map unpleasant.
 
-### Ad placement 1 — splash/loading banner
+### Brand-only launch introduction
 
-There is currently a splash/loading screen.
-
-The intended placement is a **banner integrated at the bottom of the splash/loading view**.
-
-Rules:
-
-- map/data loading continues immediately in the background,
-- the ad must not create an artificial minimum waiting time,
-- if loading completes quickly, the splash can close normally,
-- reserve the banner space so the layout does not jump when the ad arrives,
-- no autoplay audio,
-- no full-screen forced interstitial,
-- do not show a new splash ad for every map movement or station click,
-- apply a sensible session/frequency cap if the ad provider allows it.
-
-The splash remains primarily a loading/branding screen; the ad is secondary.
+Keep the original V1 branded logo fade/zoom and short, bounded introduction
+(about two seconds, then a 0.5-second fade). Map data and GPS initialise
+concurrently. Never wait for window load, network responses or ads; allow
+immediate dismissal and respect reduced motion. A failed map script cannot
+leave the intro blocking the page. No sponsor or third-party ad is permitted
+on the introduction or any loading-only screen.
 
 ### Ad placement 2 — station-detail banner
 
@@ -1100,7 +1090,7 @@ Acceptance:
 ### Milestone 7 — Ads + €2 ad-free
 
 - [ ] consent/privacy layer appropriate to ad provider.
-- [ ] banner at the bottom of the splash/loading screen without blocking app readiness.
+- [ ] brand-only animated introduction, with no advertising, independent of app readiness.
 - [ ] banner at the bottom of opened station details.
 - [ ] Stripe Checkout.
 - [ ] webhook.

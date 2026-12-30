@@ -16,11 +16,7 @@ configuration, including when disabled. Campaigns cannot inject HTML/JavaScript
 or load third-party images. External sponsored links are HTTPS, have no referrer
 and use `sponsored noopener noreferrer`. See [advertising administration](advertising-admin.md).
 
-The two placements are the bottom of the loading splash and the bottom of a
-station's scrollable content, after useful information and sources. Their fixed
-100 px frame prevents creative-related layout changes. Rendering never waits
-for an ad and never imposes a minimum splash duration. Map movements and station
-clicks do not reopen the splash. There is no cookie-based advertising capping.
+The direct sponsor placement is the bottom of a station's scrollable content, after useful information and sources. Its 100 px frame prevents creative-related layout changes. The short V1-style cosmetic intro is independent of map readiness and contains no ads. Map movements and station clicks do not reopen it. There is no cookie-based advertising capping. The optional AdSense network is separately gated; see activation-v2.md.
 
 Server-verified ad-free devices receive no campaign in the root bootstrap or
 advertising API. The frontend creates no ad container for them. Existing slots

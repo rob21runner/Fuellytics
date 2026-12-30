@@ -5,16 +5,16 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 	<title>Prix des carburants près de chez vous | Fuellytics</title>
 	<meta name="description" content="Comparez les prix officiels des carburants et le coût réel de vos trajets.">
-	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 	<link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/leaflet.css">
-	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" media="print" onload="this.media='all'" />
 	<link rel="stylesheet" href="/static/css/style.css?v=0.1">
-	<link rel="stylesheet" href="/static/css/map.css?v=39">
+	<link rel="stylesheet" href="/static/css/map.css?v=40">
     <link rel="stylesheet" href="/static/css/favorites.css?v=4">
     <link rel="stylesheet" href="/static/css/route-search.css?v=2">
     <link rel="stylesheet" href="/static/css/fuel-picker.css?v=2">
     <link rel="stylesheet" href="/static/css/station-reports.css?v=4">
-    <link rel="stylesheet" href="/static/css/monetization.css?v=2">
+    <link rel="stylesheet" href="/static/css/monetization.css?v=4">
 	<link rel="manifest" href="/static/manifest.json?v=2">
 	<link rel="apple-touch-icon" href="/static/img/icons/apple-icon-180x180.png">
 	<meta name="theme-color" content="#f4f5f6" id="theme-color-meta">
@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="/static/css/fuel-ui.css?v=1">
 </head>
 <body class="map-page fuel-ui"><h1 class="sr-only">Prix des carburants près de chez vous</h1>
-<div id="splashScreen">
+<div id="splashScreen" aria-hidden="true">
 	<div id="splashContent">
 		<svg id="logoSvg" viewBox="0 0 522 554" fill="none" xmlns="http://www.w3.org/2000/svg">
 			<path fill-rule="evenodd" clip-rule="evenodd" d="M119.725 0H258.763C276.215 0 290.363 14.1476 290.363 31.5995V97.5071H298.94C316.392 97.5071 330.539 111.655 330.539 129.107V136.329L311.579 139.489V132.718C311.579 125.239 305.516 119.175 298.037 119.175H290.363V193.66L263.744 215.903C260.157 218.9 254.876 218.664 251.571 215.359L227.627 191.415C224.304 188.092 218.988 187.874 215.404 190.913L88.1256 298.841V31.5995C88.1256 14.1476 102.273 0 119.725 0ZM244.318 30.6967H132.365C124.886 30.6967 118.822 36.7599 118.822 44.2393V103.827C118.822 111.306 124.886 117.37 132.365 117.37H244.318C251.797 117.37 257.86 111.306 257.86 103.827V44.2393C257.86 36.7599 251.797 30.6967 244.318 30.6967Z" fill="#3498DB"/>
@@ -88,6 +88,22 @@
 
 	</div>
 </div>
+<script>
+/* Cosmetic intro only; CSS handles exit even if this script fails. */
+(() => {
+    const intro = document.getElementById('splashScreen');
+    const hide = () => intro.classList.add('hidden');
+    intro.addEventListener('animationend', e => {
+        if (e.target === intro && e.animationName === 'fuelIntroExit') hide();
+    });
+    intro.addEventListener('pointerdown', hide, {once:true});
+    document.addEventListener('focusin', hide, {once:true});
+    document.addEventListener('keydown', e => { if(e.key === 'Escape') hide(); });
+    window.addEventListener('pageshow', e => {if(e.persisted) hide();});
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) hide();
+    setTimeout(hide, 2800);
+})();
+</script>
 <header id="mapHeader" class="fuel-mobile-header">
 	<!-- FUEL_MAP_NAV -->
     <div class="map-selection">
@@ -274,7 +290,7 @@
 </div>
 
 <!-- MONETIZATION_BOOTSTRAP -->
-<script src="/static/js/monetization.js?v=5"></script>
+<script src="/static/js/monetization.js?v=6"></script>
 <script src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
 <script src="/static/js/base.js?v=0.3"></script>
 <script src="/static/js/map-utils.js?v=21"></script>
@@ -288,6 +304,6 @@
 <script src="/static/js/station-reports.js?v=3"></script>
 <script src="/static/js/station-share.js?v=2"></script>
 <script src="/static/js/map-provider.js?v=2"></script>
-<script src="/static/js/map.js?v=43"></script>
+<script src="/static/js/map.js?v=44"></script>
 </body>
 </html>

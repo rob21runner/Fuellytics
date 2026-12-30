@@ -17,14 +17,15 @@ const origin=process.argv[2];
      return route.fulfill({status:204,body:''});
     });
     await page.goto(origin,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!document.querySelector('.leaflet-control-zoom'));
-    assert.ok(await page.locator('#splashScreen').evaluate(n=>n.classList.contains('hidden')),'No ad waiting time');
+    assert.equal(await page.locator('[data-ad-placement=splash]').count(),0,'No splash advertisement');
+    await page.locator('#splashScreen').waitFor({state:'hidden',timeout:4000});
     assert.equal(tracked.length,0,'No analytics without consent');
     assert.equal(await page.evaluate(()=>localStorage.getItem('userId')),null);
     await page.evaluate(async()=>{fuelSelect.value='E10';fuelSelect.dispatchEvent(new Event('change'));map.setView([48.85,2.35],15,{animate:false});await fetchHistory(1);});
     assert.equal(await page.locator('[data-ad-placement=station]').count(),premium?0:1);
     if(premium)assert.equal(await page.locator('[data-ad-placement]').count(),0,'No ad containers for server-verified entitlement');
     else{
-     assert.equal(await page.locator('[data-ad-placement=splash]').count(),1);
+     assert.equal(await page.locator('[data-ad-placement=splash]').count(),0);
      assert.equal(await page.locator('#stationInfo').evaluate(n=>n.lastElementChild.dataset.adPlacement),'station');
      if(viewport.width<640)await page.locator('#panelHandle').click();
      await page.locator('[data-ad-placement=station]').scrollIntoViewIfNeeded();

@@ -21,7 +21,7 @@ The response contains aggregates and requires existing admin credentials.
   cities are shown.
 - **Advertising.** With analytics consent, an impression counts when at
   least half of Fuellytics' contextual banner is visible in the active page.
-  The splash counts once per page opening, and the station slot once per
+  Historical splash values are retained; new launches have no advertising. The station slot counts once per
   station detail opening. Premium visitors do not have a banner to measure.
 - **Sans Pub.** Opening Stripe Checkout is measured with consent. Confirmed
   payments come separately from Stripe-verified purchase records and include
