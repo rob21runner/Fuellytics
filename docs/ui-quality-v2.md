@@ -57,7 +57,7 @@ Périmètre : Carte, Statistiques, À propos, paramètres, formulaires et admini
 
 ## 5. SEO
 
-Le SEO station, canoniques/partage, JSON-LD, sitemap et liens internes sont traités dans le correctif SEO séparé. Ce lot ne prétend pas garantir l'indexation. Google Search Console et Bing Webmaster : contrôle après le déploiement sur les propriétés existantes, pas de demande d'indexation pendant ces tests.
+Le SEO station, canoniques/partage, JSON-LD, sitemap et liens internes sont traités dans [station-seo.md](station-seo.md). La recette complète utilise le [référentiel produit](product-quality-gates.md). Ce lot ne prétend pas garantir l'indexation. Google Search Console et Bing Webmaster : contrôle après le déploiement sur les propriétés existantes, pas de demande d'indexation pendant ces tests.
 
 ## 6. Performance / limites de recette
 
