@@ -1194,3 +1194,7 @@ It should answer:
 > "Where should I actually go right now, given price, availability, distance, detour cost, and my car?"
 
 Every major product decision should support that goal.
+
+
+## RobCorp product quality gates
+Before a UI or SEO delivery, use [docs/product-quality-gates.md](docs/product-quality-gates.md) as the acceptance checklist and report measured results, remaining verification and justified non-applicable items. Do not equate development tests with production Core Web Vitals or search-engine indexation.
