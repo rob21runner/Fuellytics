@@ -32,11 +32,11 @@ const origin=process.argv[2];
      assert.ok(ad.y+ad.height<=actions.y+1,'Banner does not cover navigation');assert.equal(Math.round(ad.height),100);
      await page.locator('#stationInfo [data-privacy-settings]').click();
      const measured=page.waitForResponse(r=>new URL(r.url()).pathname==='/track/'&&r.status()===200);
-     await page.getByRole('button',{name:'Autoriser la mesure',exact:true}).click();
+     await page.getByRole('button',{name:'Autoriser les détails',exact:true}).click();
      await page.waitForFunction(()=>!!localStorage.getItem('userId'));
      await measured;
      assert.ok(tracked.length>0);
-     await page.locator('#stationInfo [data-privacy-settings]').click();await page.getByRole('button',{name:'Refuser la mesure',exact:true}).click();
+     await page.locator('#stationInfo [data-privacy-settings]').click();await page.getByRole('button',{name:'Tout refuser',exact:true}).click();
      await page.locator('#privacyDialog').waitFor({state:'detached'});
      const count=tracked.length;await page.evaluate(()=>trackEvent('search'));assert.equal(tracked.length,count);assert.equal(await page.evaluate(()=>localStorage.getItem('userId')),null);
     }

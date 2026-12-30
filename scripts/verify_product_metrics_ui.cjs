@@ -30,7 +30,7 @@ const origin=process.argv[2];
         await page.locator('#stationInfo [data-privacy-settings]').click();
         const impression=page.waitForResponse(r=>new URL(r.url()).pathname==='/track/'&&r.ok()&&
             r.request().postDataJSON().type==='adImpression',{timeout:8000});
-        await page.getByRole('button',{name:'Autoriser la mesure',exact:true}).click();
+        await page.getByRole('button',{name:'Autoriser les détails',exact:true}).click();
         await page.locator('#privacyDialog').waitFor({state:'detached'});
         await page.locator('#panelHandle').click();
         await page.locator('[data-ad-placement=station]').scrollIntoViewIfNeeded();
@@ -73,7 +73,7 @@ const origin=process.argv[2];
         assert.deepEqual((await city).request().postDataJSON().data,{city:'paris'});
         assert.equal(new URL(cityPage.url()).hash,'');
         await cityPage.locator('[data-privacy-settings]').click();
-        await cityPage.getByRole('button',{name:'Refuser la mesure',exact:true}).click();
+        await cityPage.getByRole('button',{name:'Tout refuser',exact:true}).click();
         await cityPage.locator('#privacyDialog').waitFor({state:'detached'});
         assert.equal(await page.evaluate(()=>analyticsAllowed()),false);
         const count=events.length;
