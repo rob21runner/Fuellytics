@@ -64,7 +64,7 @@ def required(request,db):
 def status(request,db):
     who=current(request,db)
     cfg=settings()
-    return dict(ad_free=bool(who and who['ad_free']),checkout_ready=cfg['ready'],recovery_ready=len(os.getenv('APP_SECRET',''))>=32,legacy_recovery_ready=mail_ready(),
+    return dict(ad_free=bool(who and who['ad_free']),checkout_ready=cfg['ready'],recovery_ready=len(os.getenv('APP_SECRET',''))>=32,legacy_recovery_ready=mail_ready(),automatic_recovery_ready=mail_ready(),
         payment_mode=cfg['mode'],price_cents=200,currency='eur',campaign=None if who and who['ad_free'] else campaign(db),
         analytics=analytics_allowed(request),account=None if not who else dict(email=who['user'].email, support_reference=who['device'].purchase_id or who['user'].id, legacy=who['device'].purchase_id is None,
         email_verified=who['device'].email_verified,current_device_id=who['device'].id,
@@ -192,6 +192,22 @@ async def stripe_webhook(request:Request,db:Session=Depends(get_db)):
     return dict(received=True)
 
 
+def recoverable_purchases(db,user_id):
+    return db.scalars(select(Purchase).where(Purchase.user_id==user_id,
+        Purchase.single_device.is_(True),Purchase.status=='paid',
+        Purchase.livemode==settings()['livemode']).order_by(Purchase.paid_at.desc(),Purchase.id)).all()
+
+
+def verified_magic(db,token,*,lock=False):
+    found=db.scalar(select(MagicLink).where(MagicLink.token_hash==billing.digest(token),MagicLink.livemode==settings()['livemode']))
+    if not found:raise HTTPException(400,'Lien expiré ou déjà utilisé.')
+    if lock:
+        db.scalar(select(UserAccount).where(UserAccount.id==found.user_id).with_for_update())
+        found=db.scalar(select(MagicLink).where(MagicLink.id==found.id).with_for_update().execution_options(populate_existing=True))
+    if found.used_at or utc(found.expires_at)<=billing.now():raise HTTPException(400,'Lien expiré ou déjà utilisé.')
+    return found
+
+
 class RecoveryInput(BaseModel):
     model_config=ConfigDict(extra='forbid')
     email:str=Field(min_length=3,max_length=320)
@@ -206,7 +222,7 @@ def request_recovery(data:RecoveryInput,request:Request,response:Response,backgr
     except (ValueError,UnicodeError):raise HTTPException(422,'Adresse e-mail invalide.') from None
     billing.rate_limit(db,'recovery-email',email,3)
     user=db.scalar(select(UserAccount).where(UserAccount.email==email))
-    if user and billing.entitlement(db,user.id):
+    if user and (billing.entitlement(db,user.id) or recoverable_purchases(db,user.id)):
         raw=secrets.token_urlsafe(32)
         link=MagicLink(id=str(uuid4()),user_id=user.id,token_hash=billing.digest(raw),livemode=settings()['livemode'],expires_at=billing.now()+timedelta(minutes=15))
         db.add(link);db.commit()
@@ -218,23 +234,54 @@ class MagicInput(BaseModel):
     model_config=ConfigDict(extra='forbid')
     token:str=Field(min_length=32,max_length=128)
     replace_device_id:str|None=Field(default=None,max_length=36)
+    purchase_id:UUID|None=None
+    legacy:bool=False
+
+
+@router.post('/account/recovery/options')
+def recovery_options(data:MagicInput,request:Request,response:Response,db:Session=Depends(get_db)):
+    same_origin(request);private(response);limit(request,db,'recovery-options',15)
+    link=verified_magic(db,data.token)
+    orders=recoverable_purchases(db,link.user_id)
+    purchases=[]
+    for order in orders:
+        device=db.scalar(select(Device).where(Device.purchase_id==order.id,Device.revoked_at.is_(None)))
+        purchases.append(dict(id=order.id,paid_at=utc(order.paid_at or order.created_at).isoformat(),
+                              device=device.label if device else None,
+                              last_seen_at=utc(device.last_seen_at).isoformat() if device else None))
+    return dict(purchases=purchases,legacy=bool(billing.entitlement(db,link.user_id)))
 
 
 @router.post('/account/activate')
 def activate_magic(data:MagicInput,request:Request,response:Response,db:Session=Depends(get_db)):
     same_origin(request);private(response);limit(request,db,'magic-activate',15)
     who=billing.identity(db,request.cookies.get(DEVICE_COOKIE),touch=False)
-    if who and who['ad_free'] and who['device'].purchase_id:
+    if who and who['ad_free'] and (who['device'].purchase_id or data.purchase_id):
         raise HTTPException(409,'Cet appareil possède déjà un achat actif.')
-    found=db.scalar(select(MagicLink).where(MagicLink.token_hash==billing.digest(data.token),MagicLink.livemode==settings()['livemode']))
-    if not found:raise HTTPException(400,'Lien expiré ou déjà utilisé.')
-    db.scalar(select(UserAccount).where(UserAccount.id==found.user_id).with_for_update())
-    link=db.scalar(select(MagicLink).where(MagicLink.id==found.id).with_for_update().execution_options(populate_existing=True))
-    if link.used_at or utc(link.expires_at)<=billing.now():raise HTTPException(400,'Lien expiré ou déjà utilisé.')
-    raw,device=billing.activate_device(db,link.user_id,billing.device_label(request.headers.get('user-agent','')),
-        raw=request.cookies.get(DEVICE_COOKIE),replace_device_id=data.replace_device_id,email_verified=True)
-    link.used_at=billing.now();db.commit();cookie(response,DEVICE_COOKIE,raw,365*86400)
-    return dict(ad_free=True,device_id=device.id)
+    # Lock purchase before user/link, matching webhook/refund and manual transfer lock order.
+    label=billing.device_label(request.headers.get('user-agent',''))
+    if data.purchase_id:
+        if data.legacy or data.replace_device_id:raise HTTPException(422,'Choix d’achat invalide.')
+        candidate=verified_magic(db,data.token)
+        order=db.scalar(select(Purchase).where(Purchase.id==str(data.purchase_id),
+            Purchase.user_id==candidate.user_id,Purchase.single_device.is_(True),
+            Purchase.status=='paid',Purchase.livemode==candidate.livemode).with_for_update().execution_options(populate_existing=True))
+        if not order:raise HTTPException(400,'Achat introuvable ou non actif.')
+        link=verified_magic(db,data.token,lock=True)
+        raw,device=billing.activate_single(db,order,label,secrets.token_urlsafe(32),transfer=True)
+    else:
+        link=verified_magic(db,data.token,lock=True)
+        if not data.legacy and recoverable_purchases(db,link.user_id):
+            raise HTTPException(409,'Choisissez l’achat à restaurer.')
+        raw,device=billing.activate_device(db,link.user_id,label,
+            raw=request.cookies.get(DEVICE_COOKIE),replace_device_id=data.replace_device_id,email_verified=True)
+    link.used_at=billing.now()
+    # Other links issued before this successful transfer must not move the licence again.
+    from sqlalchemy import update
+    db.execute(update(MagicLink).where(MagicLink.user_id==link.user_id,MagicLink.livemode==link.livemode,
+        MagicLink.id!=link.id,MagicLink.used_at.is_(None)).values(used_at=billing.now()))
+    device_id=device.id;db.commit();cookie(response,DEVICE_COOKIE,raw,365*86400)
+    return dict(ad_free=True,device_id=device_id)
 
 
 @router.post('/account/devices/{device_id}/revoke')

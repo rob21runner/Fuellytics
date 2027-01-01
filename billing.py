@@ -1,4 +1,4 @@
-"""Server-verified per-purchase Stripe rights and grandfathered legacy recovery."""
+"""Server-verified per-purchase Stripe rights and email recovery."""
 import hashlib
 import hmac
 import json
@@ -147,7 +147,7 @@ def activate_single(db, order, label, raw, *, transfer=False):
     """Caller holds the purchase row lock. Unique active purchase index also protects concurrent activation."""
     if not order.single_device or order.status!='paid' or order.livemode!=settings()['livemode']:
         raise HTTPException(403,'Achat sans publicité non actif.')
-    # An active device is reserved until support approves a move; expiration is not a second licence.
+    # An active device is reserved until a verified transfer; expiration is not a second licence.
     existing=db.scalar(select(Device).where(Device.purchase_id==order.id,Device.revoked_at.is_(None)).with_for_update())
     if existing is not None and not transfer:
         if existing.token_hash==digest(raw) and utc(existing.last_seen_at)>=now()-timedelta(days=365):
@@ -291,7 +291,7 @@ def send_magic(email,token):
     message=EmailMessage()
     message['Subject']='Votre accès Fuellytics Sans Pub'
     message['From']=os.environ['MAIL_FROM'];message['To']=email
-    message.set_content('Activez cet appareil avec ce lien à usage unique, valable 15 minutes :\n\n'+public_url()+'/account#magic='+token+'\n\nSi vous n’avez pas demandé ce lien, ignorez ce message.')
+    message.set_content('Retrouvez votre achat Sans Pub avec ce lien personnel à usage unique, valable 15 minutes :\n\n'+public_url()+'/account#magic='+token+'\n\nSi vous n’avez pas demandé ce lien, ignorez ce message.')
     context=ssl.create_default_context()
     smtp_class=smtplib.SMTP_SSL if os.getenv('SMTP_TLS_MODE','starttls')=='ssl' else smtplib.SMTP
     kwargs={'context':context} if smtp_class is smtplib.SMTP_SSL else {}

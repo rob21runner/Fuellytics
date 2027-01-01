@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f4f5f6"><title>Paramètres | Fuellytics</title>
-<link rel="stylesheet" href="/static/css/account.css?v=4"><link rel="stylesheet" href="/static/css/finalization.css?v=1">
+<link rel="stylesheet" href="/static/css/account.css?v=5"><link rel="stylesheet" href="/static/css/finalization.css?v=1">
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="/static/css/fuel-ui.css?v=1"><link rel="stylesheet" href="/static/css/settings.css?v=2">
 </head>
@@ -47,11 +47,17 @@
 <p id="purchaseStatus" role="status">Vérification de votre accès.</p>
 <div id="supportIdentity" class="support-identity" hidden><small>Votre référence de support</small><div><code id="supportId"></code><button id="copySupportId" type="button">Copier</button></div><p class="settings-muted">Cette référence aide l'assistance à retrouver votre achat. Elle ne sert pas à vous connecter.</p></div>
 </section>
-<section id="magicActivation" class="account-card" hidden><h2>Activer cet appareil</h2>
-<p>Ce lien est personnel, valable quinze minutes et utilisable une fois.</p><button id="activateMagic" type="button">Activer le sans publicité</button>
-<div id="replaceDevices"></div></section>
+<section id="magicActivation" class="account-card" hidden><h2>Récupérer Sans Pub</h2>
+<p>Votre lien personnel est valable 15 minutes. Choisissez l’achat à transférer sur cet appareil.</p><button id="activateMagic" type="button">Voir mes achats</button>
+<p id="magicStatus" role="status"></p><div id="replaceDevices"></div></section>
 <section class="account-card"><h2>Restaurer un achat</h2>
-<p>En cas de changement d’appareil ou de suppression des cookies, créez un ticket d’assistance. Votre référence d’achat et votre adresse de paiement permettent au support de vérifier votre dossier, jamais d’activer l’accès directement.</p>
+<p>Changement d’appareil ou cookies supprimés ? Recevez un lien sécurisé pour retrouver votre achat, sans repayer. Un transfert désactive l’ancien appareil.</p>
+<form id="emailRecoveryForm"><label for="autoRecoveryEmail">Adresse e-mail utilisée lors du paiement</label>
+<input id="autoRecoveryEmail" type="email" autocomplete="email" maxlength="320" required>
+<button id="sendEmailRecovery" type="submit" class="settings-primary" disabled>Envoyer le lien de récupération</button></form>
+<p id="emailRecoveryStatus" role="status"></p>
+<details id="manualRecovery"><summary>Je n’ai plus accès à mon e-mail ou j’ai besoin d’aide</summary>
+<p>Contactez l’assistance avec votre référence d’achat si vous l’avez.</p>
 <form id="recoveryForm"><label for="recoveryEmail">Adresse e-mail utilisée lors du paiement</label>
 <input id="recoveryEmail" name="email" type="email" autocomplete="email" maxlength="320" required>
 <label for="recoveryReference">Référence d’achat (facultative)</label>
@@ -61,7 +67,7 @@
 <p class="settings-muted">Ne saisissez aucune coordonnée bancaire ni aucun mot de passe.</p>
 <button id="sendRecovery" type="submit" disabled>Ouvrir un ticket</button></form>
 <p id="recoveryStatus" role="status"></p><div id="ticketIdentity" class="support-identity" hidden><small>Votre référence de ticket</small><div><code id="ticketId"></code><button type="button" id="copyTicketId">Copier</button></div></div>
-</section>
+</details></section>
 <section class="account-card"><h2>Code de transfert</h2>
 <p>Après vérification, le support vous transmet un code personnel valable 24 h. Il ne fonctionne qu’une fois et désactive l’ancien appareil.</p>
 <form id="transferForm"><label for="transferCode">Code transmis par l’assistance</label>
@@ -73,4 +79,4 @@
 </div>
 </div>
 <footer><a href="/about#privacy">Données personnelles</a> · <a href="/">Retour à Fuellytics</a></footer>
-</main><script src="/static/js/monetization.js?v=5"></script><script src="/static/js/base.js?v=0.3"></script><script src="/static/js/settings.js?v=2"></script><script src="/static/js/account.js?v=7"></script></body></html>
+</main><script src="/static/js/monetization.js?v=5"></script><script src="/static/js/base.js?v=0.3"></script><script src="/static/js/settings.js?v=2"></script><script src="/static/js/account.js?v=8"></script></body></html>

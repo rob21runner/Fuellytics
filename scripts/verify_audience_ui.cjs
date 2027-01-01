@@ -62,7 +62,7 @@ const origin=process.argv[2];
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('#purchaseStatus').textContent.includes('ne payez pas'));
   assert.equal(await page.locator('#buyAdFree').isVisible(),false);
-  assert.equal(await page.locator('#recoveryForm').isVisible(),true);
+  assert.equal(await page.locator('#emailRecoveryForm').isVisible(),true);
   assert.equal(new URL(page.url()).search,'');
   await context.close();
   console.log('Missing-proof return and reload: support available, no repeat purchase button');

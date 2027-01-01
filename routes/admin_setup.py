@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 import billing
 from db import get_db
 from models import UserAccount, Entitlement, Device, Purchase, Interaction, PaymentEvent, SupportTicket
-from monetization import settings, public_url
+from monetization import settings, public_url, mail_ready
 from routes.account import private, same_origin
 from routes.admin import check_admin
 
@@ -58,7 +58,7 @@ def setup(response: Response, db: Session = Depends(get_db), _=Depends(check_adm
         Device.last_seen_at >= billing.now() - timedelta(days=365)))
     processed = db.scalar(select(func.max(PaymentEvent.processed_at)))
     return {
-        "payment_mode": cfg["mode"], "checkout_ready": cfg["ready"], "recovery_ready": len(os.getenv("APP_SECRET",""))>=32,
+        "payment_mode": cfg["mode"], "checkout_ready": cfg["ready"], "recovery_ready": len(os.getenv("APP_SECRET",""))>=32, "automatic_recovery_ready": mail_ready(),
         "public_url": public_url(), "webhook_url": public_url() + "/billing/webhook",
         "checks": {"app_secret": len(os.getenv("APP_SECRET", "")) >= 32,
                    "stripe_key": key.startswith(expected),

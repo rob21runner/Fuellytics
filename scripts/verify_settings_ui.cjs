@@ -32,6 +32,7 @@ const origin=process.argv[2];
    await page.getByText('Mesure désactivée.',{exact:true}).waitFor();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await page.screenshot({path:'.private/settings-'+width+'-'+theme+'.png',fullPage:true});
+   await page.locator('#manualRecovery summary').click();
    await page.locator('#recoveryEmail').fill('local-only-'+i+'@example.test');
    await page.locator('#recoveryReference').fill(purchase);await page.locator('#sendRecovery').click();
    await page.locator('#ticketIdentity').waitFor({state:'visible'});

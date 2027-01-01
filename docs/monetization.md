@@ -48,7 +48,7 @@ Use RobCore's secret management or the ignored local `.env`. Public examples in
 | `STRIPE_SECRET_KEY` | Matching `sk_test_…` / `sk_live_…` server key |
 | `STRIPE_WEBHOOK_SECRET` | Actual endpoint signing secret |
 | `LIVE_PAYMENTS_ENABLED` | Must explicitly be `true` for real purchases |
-| `SMTP_HOST`, `SMTP_PORT` | Optional relay for grandfathered legacy email links; default port 587 |
+| `SMTP_HOST`, `SMTP_PORT` | SMTP relay for automatic purchase recovery and legacy email links; default port 587 |
 | `SMTP_TLS_MODE` | `starttls` or `ssl`; unencrypted delivery is rejected |
 | `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Relay identity and sender |
 | `ADS_ENABLED` | `false` by default; explicit `true` enables a complete valid local campaign |
@@ -56,7 +56,7 @@ Use RobCore's secret management or the ignored local `.env`. Public examples in
 | `AD_IMAGE` | Optional local `/static/ads/…` creative |
 
 Test Checkout can be used with actual Stripe sandbox keys. Live Checkout also
-requires an HTTPS public origin and the explicit live switch. SMTP is not required for new purchases. The public status response contains readiness flags, never keys.
+requires an HTTPS public origin and the explicit live switch. SMTP is not required to purchase, but is required for automatic recovery. The public status response contains readiness flags, never keys.
 Without payment configuration, the product page clearly says the purchase is
 not yet available. Test payments are labelled as tests, not real purchases.
 
@@ -119,7 +119,21 @@ login secret. The device cookie is a server-derived random proof, HttpOnly,
 SameSite=Lax, Secure on HTTPS, rolling up to one year while status is checked.
 Only its hash is stored.
 
-After a cookie is lost, the user opens a ticket with the payment email, optional
+### Automatic recovery (recommended)
+
+The customer enters their Stripe checkout email on /account. The response is
+generic whether or not an eligible purchase exists. If it does, the server
+sends a 15-minute, single-use magic link via the configured TLS SMTP relay.
+Opening the link does not change rights. The customer uses the link to list
+only their paid purchases in the current test/live mode, selects one, and
+its previous device is revoked atomically when the new device is activated.
+Multiple purchases at one email remain independent. Other outstanding links
+are invalidated after successful restoration. Historic entitlements retain
+their original device limit. Unpaid/refunded purchases cannot be recovered.
+
+### Manual assistance (fallback)
+
+If automatic restoration or email access is unavailable, the user opens a ticket with the payment email, optional
 purchase reference, and short description. The response is generic regardless
 of whether a purchase matches. Do not collect card data, passwords or recovery
 codes in ticket text.
@@ -129,8 +143,7 @@ checks the matching purchase and **manually verifies** ownership via a genuine
 Stripe receipt or proof that the customer controls the checkout email. Confirm
 that verification before issuing a code. Neither an unverified email nor the
 UUID is sufficient. The code is shown only once and must be communicated manually
-to the verified owner through an approved support channel. No email is sent by
-Fuellytics. The 24-hour code is stored hashed; reissuing invalidates the previous
+to the verified owner through an approved support channel. For this manual fallback, no email is sent by Fuellytics. The 24-hour code is stored hashed; reissuing invalidates the previous
 code. When the customer redeems it, the old browser is revoked and one new
 browser is activated atomically; the partial unique index prevents two active
 devices for a new purchase. Closing a ticket invalidates unused codes. Expired
@@ -139,7 +152,7 @@ cannot silently replace it with a different purchase in the same browser.
 
 Legacy fulfilled/refunded purchases, and Checkout sessions already created under
 the previous policy, retain the previous account-based rights (up to three
-devices). Their legacy magic-link endpoints remain functional if SMTP was
+devices). Their magic-link endpoints remain functional if SMTP is
 configured, and manual support is also available for them. The administrator
 must choose an owned legacy device to replace when the old slots are full.
 No existing Entitlement or Device is deleted by migration 0010. Do not restore
@@ -172,14 +185,14 @@ retention set by the merchant's privacy policy.
 On the deployment candidate read `GET /monetization/status` in a fresh
 browser session. The response exposes readiness without returning credentials.
 Check `payment_mode=test` and `checkout_ready=true` before sandbox Checkout,
-and `recovery_ready=true` before verifying restoration on a second device.
+and `automatic_recovery_ready=true` before verifying restoration on a second device.
 These fields indicate configuration readiness. Complete the end-to-end checks
 before enabling the offer. Use the same HTTPS origin for Stripe return URLs and recovery.
 
 The local deployment has no Stripe/SMTP/campaign credentials configured.
 Before calling the milestone commercially active: configure actual sandbox keys
 and signed webhook forwarding, verify a full Stripe sandbox Checkout/receipt,
-verify the manual support ticket/transfer with test evidence, supply the real merchant/support
+verify the automatic email delivery and transfer, plus manual support fallback, with test evidence, supply the real merchant/support
 and required privacy/sale information, then deliberately configure live keys and
 the live switch. An advertiser/campaign or a reviewed ad network is also needed
 for actual advertising revenue. None of those external account actions was done.

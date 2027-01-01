@@ -14,7 +14,7 @@
    try{
      const d=await api('/api/admin/setup');
      set('setupMode',d.payment_mode==='live'?'Production':'Test');set('setupCheckout',d.checkout_ready?'Configuré':'À configurer');
-     set('setupRecovery',d.recovery_ready?'Configuré':'À configurer');set('setupWebhook',d.webhook_url);
+     set('setupRecovery',d.recovery_ready?'Configuré':'À configurer');set('setupEmailRecovery',d.automatic_recovery_ready?'SMTP configuré':'SMTP à configurer');set('setupWebhook',d.webhook_url);
      const list=$('setupChecks');list.replaceChildren();
      for(const [key,label] of checks){
        const row=document.createElement('li'),text=document.createElement('span'),chip=document.createElement('span');

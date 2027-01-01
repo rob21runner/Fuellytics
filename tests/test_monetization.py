@@ -478,3 +478,90 @@ def test_delayed_paid_return_keeps_original_proof(database,monkeypatch):
     other=client_for(database)
     assert other.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==403
     assert client.post('/billing/activate',json={'session_id':order.stripe_session_id}).status_code==200
+
+def test_email_self_service_selects_one_purchase_and_revokes_only_its_device(database,monkeypatch):
+    a=client_for(database); b=client_for(database); new=client_for(database)
+    order=start(a,database,monkeypatch); other=start(b,database,monkeypatch)
+    for client,purchase in ((a,order),(b,other)):
+        assert deliver(client,event_for(purchase)).status_code==200
+        assert client.post('/billing/activate',json={'session_id':purchase.stripe_session_id}).status_code==200
+    sent=[]
+    monkeypatch.setenv('SMTP_HOST','smtp.fixture');monkeypatch.setenv('MAIL_FROM','noreply@example.com')
+    monkeypatch.setattr(billing,'send_magic',lambda email,token:sent.append((email,token)))
+    assert new.get('/monetization/status').json()['automatic_recovery_ready']
+    known=new.post('/account/recovery',json={'email':'ALICE@example.com'})
+    unknown=new.post('/account/recovery',json={'email':'unknown@example.com'})
+    assert known.status_code==unknown.status_code==200 and known.json()==unknown.json()
+    assert len(sent)==1 and sent[0][0]=='alice@example.com'
+    token=sent[0][1]
+    assert new.post('/account/recovery/options',json={'token':'x'*43}).status_code==400
+    assert new.post('/account/recovery/options',json={'token':token},headers={'Origin':'https://evil.example'}).status_code==403
+    result=new.post('/account/recovery/options',json={'token':token})
+    assert result.status_code==200 and result.headers['cache-control']=='private, no-store'
+    assert {p['id'] for p in result.json()['purchases']}=={order.id,other.id}
+    assert not result.json()['legacy']
+    assert a.get('/monetization/status').json()['ad_free'] and b.get('/monetization/status').json()['ad_free']
+    assert new.post('/account/activate',json={'token':token}).status_code==409
+    assert new.post('/account/activate',json={'token':token,'purchase_id':str(uuid4())}).status_code==400
+    new.cookies.set(DEVICE_COOKIE,'attacker-chosen-cookie',domain='testserver.local',path='/')
+    response=new.post('/account/activate',json={'token':token,'purchase_id':order.id})
+    assert response.status_code==200,response.text
+    assert 'HttpOnly' in response.headers['set-cookie']
+    assert new.get('/monetization/status').json()['account']['support_reference']==order.id
+    assert not a.get('/monetization/status').json()['ad_free']
+    assert b.get('/monetization/status').json()['ad_free']
+    assert new.cookies.get(DEVICE_COOKIE)!='attacker-chosen-cookie'
+    assert client_for(database).post('/account/activate',json={'token':token,'purchase_id':other.id}).status_code==400
+    assert client_for(database).post('/account/recovery/options',json={'token':token}).status_code==400
+    with Session(database) as db:
+        assert db.scalar(select(func.count()).select_from(Device).where(Device.purchase_id==order.id,Device.revoked_at.is_(None)))==1
+        assert db.scalar(select(MagicLink.used_at)) is not None
+
+def test_email_recovery_cannot_transfer_other_customer_or_refunded_purchase(database,monkeypatch):
+    a=client_for(database);b=client_for(database);new=client_for(database)
+    order=start(a,database,monkeypatch);other=start(b,database,monkeypatch)
+    paid=event_for(order);assert deliver(a,paid).status_code==200
+    assert deliver(b,event_for(other,customer_details={'email':'bob@example.com'})).status_code==200
+    with Session(database) as db:uid=db.get(Purchase,order.id).user_id
+    token=magic(database,uid)
+    assert new.post('/account/activate',json={'token':token,'purchase_id':other.id}).status_code==400
+    refund=dict(id='evt_'+uuid4().hex,type='charge.refunded',livemode=False,data=dict(object=dict(refunded=True,payment_intent=paid['data']['object']['payment_intent'])))
+    assert deliver(a,refund).status_code==200
+    assert new.post('/account/activate',json={'token':token,'purchase_id':order.id}).status_code==400
+    assert not new.get('/monetization/status').json()['ad_free']
+
+def test_automatic_recovery_test_live_isolation_and_expiry(database,monkeypatch):
+    a=client_for(database);order=start(a,database,monkeypatch)
+    assert deliver(a,event_for(order)).status_code==200
+    with Session(database) as db:uid=db.get(Purchase,order.id).user_id
+    expired=magic(database,uid,expired=True);token=magic(database,uid)
+    assert client_for(database).post('/account/activate',json={'token':expired,'purchase_id':order.id}).status_code==400
+    monkeypatch.setenv('PAYMENTS_MODE','live')
+    assert client_for(database).post('/account/recovery/options',json={'token':token}).status_code==400
+    assert client_for(database).post('/account/activate',json={'token':token,'purchase_id':order.id}).status_code==400
+
+def test_email_recovery_invalidates_other_outstanding_links(database,monkeypatch):
+    a=client_for(database);order=start(a,database,monkeypatch)
+    assert deliver(a,event_for(order)).status_code==200
+    with Session(database) as db:uid=db.get(Purchase,order.id).user_id
+    first=magic(database,uid);second=magic(database,uid)
+    assert client_for(database).post('/account/activate',json={'token':first,'purchase_id':order.id}).status_code==200
+    assert client_for(database).post('/account/activate',json={'token':second,'purchase_id':order.id}).status_code==400
+
+def test_email_recovery_requires_mail_configuration(database):
+    client=client_for(database)
+    assert not client.get('/monetization/status').json()['automatic_recovery_ready']
+    assert client.post('/account/recovery',json={'email':'alice@example.com'}).status_code==503
+    assert client.post('/account/support',json={'email':'alice@example.com'}).status_code==201
+
+def test_parallel_email_purchase_recovery_consumes_token_once(database,monkeypatch):
+    if database.dialect.name!='postgresql':pytest.skip('PostgreSQL row locks required')
+    a=client_for(database);order=start(a,database,monkeypatch)
+    assert deliver(a,event_for(order)).status_code==200
+    with Session(database) as db:uid=db.get(Purchase,order.id).user_id
+    token=magic(database,uid)
+    def activate(_):return client_for(database).post('/account/activate',json={'token':token,'purchase_id':order.id}).status_code
+    with ThreadPoolExecutor(max_workers=2) as pool:statuses=list(pool.map(activate,range(2)))
+    assert sorted(statuses)==[200,400]
+    with Session(database) as db:
+        assert db.scalar(select(func.count()).select_from(Device).where(Device.purchase_id==order.id,Device.revoked_at.is_(None)))==1

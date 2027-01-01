@@ -9,3 +9,7 @@
     border:1px solid var(--account-border);border-radius:9px;color:var(--account-ink);background:var(--account-surface);
     text-decoration:none;font-size:13px;font-weight:650;line-height:1.35;transition:background .15s,border-color .15s}
 .account-shell .back-map:hover{background:var(--fuel-field,var(--account-bg));border-color:var(--account-accent)}
+
+#manualRecovery{margin-top:16px;border-top:1px solid var(--account-border);padding-top:12px}#manualRecovery summary{cursor:pointer;font-weight:600;min-height:44px;display:list-item;padding:8px 0}#manualRecovery summary:focus-visible{outline:3px solid #4aacc3;outline-offset:2px}.recovery-choice>div{min-width:0;overflow-wrap:anywhere}.recovery-choice button{flex-shrink:0}@media(max-width:360px){.recovery-choice{align-items:stretch;flex-direction:column}}
+
+#autoRecoveryEmail{margin-top:5px;background:var(--fuel-field,var(--account-surface));font-size:16px;min-height:44px}#magicStatus:not(:empty),#emailRecoveryStatus:not(:empty){margin-top:8px}

@@ -35,14 +35,16 @@
         $('paymentMode').hidden=state.payment_mode!=='test'||!state.checkout_ready;
         $('purchaseStatus').textContent=state.ad_free?'Sans publicité activé sur cet appareil.':state.checkout_ready?'Paiement sécurisé · achat unique, sans abonnement.':'L’achat n’est pas encore disponible.';
         $('sendRecovery').disabled=!state.recovery_ready;
+        $('sendEmailRecovery').disabled=!state.automatic_recovery_ready;
+        if(!state.automatic_recovery_ready)$('emailRecoveryStatus').textContent='La récupération automatique n’est pas encore disponible. Utilisez l’assistance ci-dessous.';
         if(!state.recovery_ready)$('recoveryStatus').textContent='L’assistance n’est pas encore configurée.';
         $('devicesSection').hidden=!state.account;$('devicesList').replaceChildren();
         if(state.account){
-            $('accountEmail').textContent='Achat associé à ce navigateur.'; $('recoveryEmail').value=state.account.email; $('recoveryReference').value=state.account.support_reference;
+            $('accountEmail').textContent='Achat associé à ce navigateur.'; $('autoRecoveryEmail').value=state.account.email; $('recoveryEmail').value=state.account.email; $('recoveryReference').value=state.account.support_reference;
             $('verifyEmailNote').hidden=!state.account.legacy;
             for(const device of state.account.devices){
                 const box=row(device,device.id===state.account.current_device_id),button=document.createElement('button');button.type='button';button.textContent='Révoquer';
-                button.onclick=async()=>{if(!confirm('Désactiver Sans Pub sur cet appareil ? Une réactivation nécessitera l’assistance.'))return;try{await api('/account/devices/'+encodeURIComponent(device.id)+'/revoke',{});await load();}catch(e){$('purchaseStatus').textContent=e.message;}};box.append(button);$('devicesList').append(box);
+                button.onclick=async()=>{if(!confirm('Désactiver Sans Pub sur cet appareil ? Vous pourrez récupérer votre achat par e-mail.'))return;try{await api('/account/devices/'+encodeURIComponent(device.id)+'/revoke',{});await load();}catch(e){$('purchaseStatus').textContent=e.message;}};box.append(button);$('devicesList').append(box);
             }
         }
         return state;
@@ -59,6 +61,13 @@
             location.assign(url.href);
         }catch(e){$('purchaseStatus').textContent=e.message;$('buyAdFree').disabled=false;}
     };
+    $('emailRecoveryForm').onsubmit=async event=>{
+        event.preventDefault();$('sendEmailRecovery').disabled=true;
+        $('emailRecoveryStatus').textContent='Envoi en cours…';
+        try{const result=await api('/account/recovery',{email:$('autoRecoveryEmail').value.trim()});$('emailRecoveryStatus').textContent=result.message;}
+        catch(e){$('emailRecoveryStatus').textContent=e.message;}
+        finally{$('sendEmailRecovery').disabled=false;}
+    };
     $('recoveryForm').onsubmit=async event=>{
         event.preventDefault();$('sendRecovery').disabled=true;
         try{const reference=$('recoveryReference').value.trim();const result=await api('/account/support',{email:$('recoveryEmail').value,details:$('recoveryDetails').value,reference:reference||null});$('recoveryStatus').textContent=result.message;$('ticketId').textContent=result.ticket_reference;$('ticketIdentity').hidden=false;}
@@ -71,20 +80,47 @@
         try{await api('/account/transfer',{code:$('transferCode').value.trim()});clearPending();$('transferCode').value='';$('transferStatus').textContent='Sans Pub réactivé.';await load();}
         catch(e){$('transferStatus').textContent=e.message;}finally{$('transferSubmit').disabled=false;}
     };
-    async function activate(replace){
-        $('activateMagic').disabled=true;
+    let recoveryBusy=false;
+    function recoveryChoice(label,subtitle,action){
+        const box=document.createElement('div');box.className='device-row recovery-choice';
+        const copy=document.createElement('div'),name=document.createElement('strong'),info=document.createElement('small');
+        name.textContent=label;info.textContent=subtitle;copy.append(name,info);
+        const button=document.createElement('button');button.type='button';button.textContent='Restaurer ici';
+        button.onclick=action;box.append(copy,button);$('replaceDevices').append(box);
+    }
+    function busy(value){
+        recoveryBusy=value;$('activateMagic').disabled=value;
+        for(const button of $('replaceDevices').querySelectorAll('button'))button.disabled=value;
+    }
+    async function showRecovery(){
+        if(recoveryBusy)return;busy(true);$('magicStatus').textContent='Recherche de vos achats…';
         try{
-            await api('/account/activate',{token:magic,...(replace?{replace_device_id:replace}:{})});magic=null;
-            $('magicActivation').hidden=true;await load();
+            const data=await api('/account/recovery/options',{token:magic});
+            $('replaceDevices').replaceChildren();
+            for(const purchase of data.purchases){
+                const date=new Date(purchase.paid_at).toLocaleDateString('fr-FR',{dateStyle:'medium'});
+                recoveryChoice('Achat du '+date, (purchase.device||'Aucun appareil actif')+' · Réf. '+purchase.id.slice(0,8),
+                    ()=>activate({purchase_id:purchase.id}));
+            }
+            if(data.legacy)recoveryChoice('Achat historique','Votre accès existant',()=>activate({legacy:true}));
+            $('magicStatus').textContent=data.purchases.length||data.legacy?'Choisissez votre achat. L’ancien navigateur lié à cet achat perdra Sans Pub.':'Aucun achat actif. Contactez l’assistance si nécessaire.';
+        }catch(e){$('magicStatus').textContent=e.message;}
+        finally{busy(false);}
+    }
+    async function activate(choice){
+        if(recoveryBusy)return;busy(true);$('magicStatus').textContent='Restauration en cours…';
+        try{
+            await api('/account/activate',{token:magic,...choice});magic=null;clearPending();
+            $('magicActivation').hidden=true;await load();$('purchaseStatus').textContent='Sans Pub réactivé sur cet appareil.';
         }catch(e){
             if(e.detail?.code==='device_limit'){
                 $('replaceDevices').replaceChildren();
-                for(const device of e.detail.devices){const box=row(device),button=document.createElement('button');button.type='button';button.textContent='Remplacer';button.onclick=()=>activate(device.id);box.append(button);$('replaceDevices').append(box);}
+                for(const device of e.detail.devices)recoveryChoice(device.label,'Dernière utilisation : '+new Date(device.last_seen_at).toLocaleDateString('fr-FR'),()=>activate({legacy:true,replace_device_id:device.id}));
             }
-            $('purchaseStatus').textContent=e.message;$('activateMagic').disabled=false;
-        }
+            $('magicStatus').textContent=e.message;
+        }finally{busy(false);}
     }
-    $('activateMagic').onclick=()=>activate();
+    $('activateMagic').onclick=showRecovery;
     if(magic)$('magicActivation').hidden=false;
     async function confirmPayment(){
         $('buyAdFree').hidden=true;$('buyAdFree').disabled=true;
