@@ -100,6 +100,9 @@ def test_checkout_uses_fixed_price_origin_and_idempotency(database,monkeypatch):
     assert calls[-1]['data']['line_items[0][price_data][unit_amount]']=='200'
     assert calls[-1]['data']['line_items[0][price_data][currency]']=='eur'
     assert calls[-1]['data']['adaptive_pricing[enabled]']=='false'
+    assert calls[-1]['data']['allowed_payment_method_types[0]']=='card'
+    assert 'payment_method_types[0]' not in calls[-1]['data']
+    assert calls[-1]['headers']['Stripe-Version']=='2026-09-30.endive'
     assert 'HttpOnly' in response.headers['set-cookie'] and 'SameSite=lax' in response.headers['set-cookie']
     assert client.post('/billing/checkout',headers={'Idempotency-Key':key}).status_code==200
     assert calls[0]['headers']['Idempotency-Key']==calls[1]['headers']['Idempotency-Key']
@@ -108,6 +111,24 @@ def test_checkout_uses_fixed_price_origin_and_idempotency(database,monkeypatch):
     assert 'Max-Age=3600' in response.headers['set-cookie']
     attacker=client_for(database)
     assert attacker.post('/billing/checkout',headers={'Idempotency-Key':key}).status_code==403
+    with Session(database) as db:assert db.scalar(select(func.count()).select_from(Purchase))==1
+
+
+def test_stripe_checkout_failure_is_safe_and_retryable(database,monkeypatch,caplog):
+    client=client_for(database); key=str(uuid4())
+    def reject(*args,**kwargs):
+        upstream=billing.requests.Response();upstream.status_code=400
+        raise billing.requests.HTTPError('private upstream details',response=upstream)
+    monkeypatch.setattr(billing.requests,'post',reject)
+    failed=client.post('/billing/checkout',headers={'Idempotency-Key':key})
+    assert failed.status_code==502 and failed.headers['content-type'].startswith('application/json')
+    assert 'private upstream details' not in failed.text and 'private upstream details' not in caplog.text
+    assert 'HTTP 400' in caplog.text
+    with Session(database) as db:
+        order=db.scalar(select(Purchase).where(Purchase.request_key==key))
+        assert order.status=='pending' and order.stripe_session_id is None
+    calls=[];fake_stripe(monkeypatch,calls)
+    assert client.post('/billing/checkout',headers={'Idempotency-Key':key}).status_code==200
     with Session(database) as db:assert db.scalar(select(func.count()).select_from(Purchase))==1
 
 

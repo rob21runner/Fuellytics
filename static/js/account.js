@@ -8,11 +8,17 @@
     let paymentMode=null;
     history.replaceState(null,'','/account');
     const $=id=>document.getElementById(id);
+    async function readApiResponse(response,fallback='Demande momentanément indisponible. Réessayez.'){
+        const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+        if(type!=='application/json'&&!type.endsWith('+json'))throw new Error(fallback);
+        let data;try{data=await response.json();}catch{throw new Error(fallback);}
+        if(!data||typeof data!=='object'||Array.isArray(data))throw new Error(fallback);
+        if(!response.ok){const error=new Error(typeof data.detail==='string'?data.detail:typeof data.detail?.message==='string'?data.detail.message:fallback);error.detail=data.detail;throw error;}
+        return data;
+    }
     async function api(path,body){
         const response=await fetch(path,{method:body===undefined?'GET':'POST',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
-        const data=await response.json();
-        if(!response.ok){const error=new Error(typeof data.detail==='string'?data.detail:data.detail?.message||'Demande indisponible.');error.detail=data.detail;throw error;}
-        return data;
+        return readApiResponse(response);
     }
     function row(device,current=false){
         const box=document.createElement('div');box.className='device-row';const copy=document.createElement('div');
@@ -45,8 +51,8 @@
     $('buyAdFree').onclick=async()=>{
         $('buyAdFree').disabled=true;
         try{
-            const response=await fetch('/billing/checkout',{method:'POST',headers:{'Idempotency-Key':requestKey}}),data=await response.json();
-            if(!response.ok)throw new Error(data.detail||'Paiement indisponible.');
+            const response=await fetch('/billing/checkout',{method:'POST',headers:{'Idempotency-Key':requestKey}});
+            const data=await readApiResponse(response,'Le paiement est momentanément indisponible. Réessayez.');
             if(data.activation_session_id){session=data.activation_session_id;try{sessionStorage.setItem(pendingKey,session);}catch{}await confirmPayment();return;}
             const url=new URL(data.url);if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com')throw new Error('Adresse de paiement invalide.');
             if(paymentMode==='test'||paymentMode==='live')window.trackEvent?.('checkoutStart',{mode:paymentMode});

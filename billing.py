@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
@@ -24,6 +25,7 @@ from models import UserAccount, Entitlement, Device, Purchase, MagicLink, Paymen
 from monetization import DEVICE_COOKIE, public_url, settings
 
 
+STRIPE_CHECKOUT_API_VERSION = "2026-09-30.endive"
 CHECKOUT_SESSION_SECONDS = 45 * 60
 CHECKOUT_PROOF_SECONDS = 60 * 60
 
@@ -179,7 +181,7 @@ def stripe_checkout(order,return_origin=None):
     expires_at = int(utc(order.created_at).timestamp()) + CHECKOUT_SESSION_SECONDS
     if int(now().timestamp()) >= expires_at:
         raise HTTPException(409, 'Session de paiement expirée. Si vous avez payé, contactez le support sans repayer.')
-    data={'expires_at':expires_at,'mode':'payment','payment_method_types[0]':'card','locale':'fr',
+    data={'expires_at':expires_at,'mode':'payment','allowed_payment_method_types[0]':'card','locale':'fr',
           'adaptive_pricing[enabled]':'false','automatic_tax[enabled]':'false',
           'line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':'200',
           'line_items[0][price_data][product_data][name]':'Fuellytics Sans Pub',
@@ -190,14 +192,18 @@ def stripe_checkout(order,return_origin=None):
           'cancel_url':base+'/account?checkout=cancel'}
     try:
         response=requests.post('https://api.stripe.com/v1/checkout/sessions',data=data,
-            auth=(os.environ['STRIPE_SECRET_KEY'],''),headers={'Idempotency-Key':'fuellytics-'+order.id},timeout=(5,15),allow_redirects=False)
+            auth=(os.environ['STRIPE_SECRET_KEY'],''),headers={'Idempotency-Key':'fuellytics-'+order.id,'Stripe-Version':STRIPE_CHECKOUT_API_VERSION},timeout=(5,15),allow_redirects=False)
         response.raise_for_status()
         value=response.json()
         target=urlsplit(value['url'])
         if not str(value['id']).startswith('cs_') or target.scheme!='https' or target.hostname!='checkout.stripe.com' or bool(value.get('livemode'))!=cfg['livemode']:
             raise ValueError('Invalid checkout response')
         return value
-    except (requests.RequestException,ValueError,KeyError,TypeError):
+    except (requests.RequestException,ValueError,KeyError,TypeError) as exc:
+        # Never log the exception message, Stripe response body or payment credentials.
+        upstream=getattr(exc,'response',None)
+        status_code=upstream.status_code if upstream is not None else None
+        logging.getLogger(__name__).warning('Stripe Checkout failed: %s (HTTP %s)',type(exc).__name__,status_code)
         raise HTTPException(502,'Le paiement est momentanément indisponible. Réessayez.') from None
 
 
