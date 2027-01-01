@@ -17,3 +17,7 @@ Les compteurs sont atomiques et enregistrés après réponse dans une transactio
 - Migration 0012 étend uniquement la contrainte de la table agrégée existante ; mêmes droits runtime. PAGE_DELIVERY_COUNTS=false désactive les deux compteurs agrégés. Pas de reconstitution de l'historique.
 
 DAILY_BROWSER_COUNTS=false permet de désactiver uniquement le traceur date, sans arrêter les pages servies. Ne pas utiliser les navigateurs-jours pour la facturation publicitaire.
+
+## Carte géographique d'usage des stations
+
+La carte présente les clics stationClick déjà enregistrés avec consentement, regroupés par région de la station du catalogue public. Aucune nouvelle collecte, permission GPS, géolocalisation IP, ni migration. Un clic sans station ou région reconnaissable est compté comme non cartographié ; les clics ne sont ni des personnes uniques ni des coordonnées de visiteurs. Les données V1 ne sont pas importées. Les compteurs de pages et navigateurs-jours restent distincts et ne dépendent pas de ce graphique.

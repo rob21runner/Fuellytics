@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const http=require('node:http');
 const path=require('node:path');
-const {chromium}=require(path.resolve(__dirname,'../../RobCore/frontend/node_modules/playwright'));
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||path.resolve(__dirname,'../../RobCore/frontend/node_modules/playwright'));
 const root=path.resolve(__dirname,'..');
 const now=new Date();
 const overview={
@@ -36,6 +36,7 @@ const server=http.createServer(async(req,res)=>{
     const json=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(value));};
     if(url.pathname==='/api/admin/page-deliveries')return json(200,{enabled:true,available_since:'2026-12-29',total:11,pages:{map:8,overview:1,about:1,city:1},daily:[{day:now.toISOString().slice(0,10),count:11}]});
     if(url.pathname==='/api/admin/overview'){await new Promise(r=>setTimeout(r,150));return json(rejectOverview?503:200,overview);}
+    if(url.pathname==='/api/admin/station-regions')return json(200,{source:'consented_station_clicks',total:6,unmapped:1,regions:[{code:'93',name:'Provence-Alpes-Côte d’Azur',count:3},{code:'11',name:'Île-de-France',count:2}]});
     if(url.pathname==='/api/admin/data'){periods.push(url.searchParams.toString());return json(rejectAudience?503:200,data);}
     if(url.pathname==='/api/admin/product')return json(rejectProduct?503:200,product);
     const file=url.pathname==='/admin'?path.join(root,'templates','admin.html'):
@@ -49,7 +50,7 @@ const server=http.createServer(async(req,res)=>{
 (async()=>{
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const origin='http://127.0.0.1:'+server.address().port;
-    const browser=await chromium.launch();
+    const browser=await chromium.launch(process.env.PLAYWRIGHT_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_EXECUTABLE}:{});
     try{
        for(const [width,height,theme] of [[1920,944,'dark'],[1440,1000,'light'],[768,1024,'dark'],[402,874,'light'],[320,700,'dark']]){
             const context=await browser.newContext({viewport:{width,height},colorScheme:theme,reducedMotion:'reduce'});
@@ -64,8 +65,14 @@ const server=http.createServer(async(req,res)=>{
             assert.equal(await page.locator('#deliveryTotal').textContent(),'11');
             assert.equal((await page.locator('.admin-sidebar').boundingBox()).x,0);
             await page.locator('#visitMap.leaflet-container').waitFor();
+            assert.equal(await page.locator('#regionTotal').textContent(),'6');
+            assert.equal(await page.locator('#regionResults .region-row').count(),2);
+            assert.match(await page.locator('#mapStatus').textContent(),/1 consultation/);
+
             await page.locator('#visitMap path.leaflet-interactive').first().waitFor();
             assert(await page.locator('#visitMap .leaflet-overlay-pane svg').first().evaluate(s=>s.getBoundingClientRect().width>100));
+            await page.locator('#regionResults .region-row').first().click();
+            assert(await page.locator('#visitMap path.leaflet-interactive:visible').count()>0);
             assert.match(await page.locator('#opsTotal').textContent(),/9.786/);
             assert.equal(await page.locator('#pendingCount').textContent(),'7');
             assert.equal(await page.locator('#syncChip').textContent(),'Données à jour');

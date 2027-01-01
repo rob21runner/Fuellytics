@@ -144,6 +144,13 @@ def admin_period(first, last):
         raise HTTPException(422, str(error)) from None
 
 
+@router.get("/station-regions")
+def station_regions(from_: date = Query(..., alias="from"), to_: date = Query(..., alias="to"),
+                    db: Session = Depends(get_db), _: str = Depends(check_admin)):
+    from station_audience import summarize as summarize_regions
+    return summarize_regions(db, *admin_period(from_, to_))
+
+
 @router.get("/product")
 def product_stats(from_: date = Query(..., alias="from"), to_: date = Query(..., alias="to"),
                   db: Session = Depends(get_db), _: str = Depends(check_admin)):

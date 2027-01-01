@@ -213,44 +213,44 @@ function renderGeolocPie(data) {
         const row=make('div');row.append(make('i',undefined,kind),make('span',label),make('b',display(n)));legend.append(row);
     }target.append(ring,legend);
 }
-function containsRing([x,y],ring){
-    let inside=false;
-    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-        const [xi,yi]=ring[i],[xj,yj]=ring[j];
-        if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;
-    }return inside;
-}
-function containsPolygon(point,poly){return poly.length>0&&containsRing(point,poly[0])&&!poly.slice(1).some(ring=>containsRing(point,ring));}
-function containsRegion(point,geo){
-    if(geo?.type==='Polygon')return containsPolygon(point,geo.coordinates);
-    if(geo?.type==='MultiPolygon')return geo.coordinates.some(poly=>containsPolygon(point,poly));
-    return false;
-}
-async function renderVisitMap(data,signal) {
+async function renderVisitMap(params,signal) {
     visitMap?.remove();visitMap=null;
-    $('mapStatus').textContent='Chargement des régions…';
-    if(typeof L==='undefined'){$('mapStatus').textContent='Carte indisponible.';return;}
+    const card=$('mapBox'),list=$('regionResults');
+    card.setAttribute('aria-busy','true');list.replaceChildren();set('regionTotal','-');
+    set('mapStatus','Chargement des consultations…');
+    if(typeof L==='undefined'){set('mapStatus','Carte indisponible.');card.setAttribute('aria-busy','false');return;}
     try{
-        if(!cachedRegions){const r=await fetch('/static/regions.geojson',{signal});if(!r.ok)throw new Error();cachedRegions=await r.json();}
+        const [response,boundary]=await Promise.all([
+            fetch('/api/admin/station-regions?'+params,{signal,cache:'no-store'}),
+            cachedRegions?Promise.resolve(cachedRegions):fetch('/static/regions.geojson',{signal}).then(r=>{if(!r.ok)throw new Error();return r.json();})
+        ]);
+        if(!response.ok)throw new Error();
+        const data=await response.json();
         if(signal.aborted)return;
-        const features=cachedRegions.features||[], counts=new Map(features.map(f=>[f.properties.nom,0]));
-        const coords=data.filter(e=>e?.data&&e.data.latitude!=null&&e.data.longitude!=null).map(e=>[Number(e.data.longitude),Number(e.data.latitude)])
-            .filter(([lon,lat])=>Number.isFinite(lon)&&Number.isFinite(lat)&&lon>=-180&&lon<=180&&lat>=-90&&lat<=90);
-        for(const point of coords)for(const feature of features)if(containsRegion(point,feature.geometry)){
-            counts.set(feature.properties.nom,counts.get(feature.properties.nom)+1);break;
-        }
+        cachedRegions=boundary;
+        const counts=new Map(data.regions.map(r=>[r.code,r.count]));
         const max=Math.max(0,...counts.values()), shades=['#d9e8e4','#acd0bd','#78b991','#449d6a','#23864f'];
         const map=L.map('visitMap',{center:[46.5,2.5],zoom:5,zoomControl:true,dragging:true,scrollWheelZoom:false,attributionControl:true});
         visitMap=map;
-        const layer=L.geoJSON(cachedRegions,{
-            style:feature=>({fillColor:shades[Math.min(4,Math.floor((max?counts.get(feature.properties.nom)/max:0)*4))],weight:1,color:'#719188',fillOpacity:.9}),
-            onEachFeature:(feature,l)=>{const label=make('span',feature.properties.nom+' : '+display(counts.get(feature.properties.nom))+' visite(s)');l.bindTooltip(label,{sticky:true});}
+        const layers=new Map();
+        L.geoJSON(boundary,{
+            style:feature=>{const n=counts.get(String(feature.properties.code))||0;return {fillColor:n?shades[Math.max(1,Math.ceil(n/max*4))]:'#d9e8e4',weight:1,color:'#719188',fillOpacity:.9};},
+            onEachFeature:(feature,l)=>{const code=String(feature.properties.code),n=counts.get(code)||0;
+                layers.set(code,l);l.bindTooltip(make('span',feature.properties.nom+' : '+display(n)+' consultation(s)'),{sticky:true});}
         }).addTo(map);
-        // Local vector boundaries only: no tile provider receives visitor data.
-        map.attributionControl.setPrefix(false); map.attributionControl.addAttribution('Contours de régions');
+        map.attributionControl.setPrefix(false);map.attributionControl.addAttribution('Contours de régions');
         map.fitBounds([[41.2,-5.3],[51.3,9.7]],{padding:[5,5],animate:false,maxZoom:6});
-        $('mapStatus').textContent=max?'':'Aucune coordonnée enregistrée. La V2 ne les collecte pas.';
-    }catch{if(!signal.aborted)$('mapStatus').textContent='Carte momentanément indisponible.';}
+        set('regionTotal',display(data.total));
+        for(const entry of data.regions){
+            const row=make('button',undefined,'region-row');row.type='button';
+            row.append(make('span',entry.name),make('strong',display(entry.count)));
+            row.addEventListener('click',()=>{const layer=layers.get(entry.code);if(layer)map.fitBounds(layer.getBounds(),{padding:[15,15],maxZoom:8,animate:false});});
+            list.append(row);
+        }
+        set('mapStatus',data.total===0?'Aucune consultation mesurée sur cette période. Les clics sont comptés uniquement si la mesure détaillée est autorisée.':
+            data.unmapped?display(data.unmapped)+' consultation(s) sans région identifiable.':'Régions des stations consultées, pas des visiteurs.');
+    }catch{if(!signal.aborted)set('mapStatus','Carte momentanément indisponible. Actualisez les statistiques.');}
+    finally{if(!signal.aborted)card.setAttribute('aria-busy','false');}
 }
 function resetAudience(){
     legacyKpis.forEach(id=>set(id,'—'));
@@ -258,7 +258,6 @@ function resetAudience(){
     $('chartData').querySelector('tbody').replaceChildren();$('pathsTable').querySelector('tbody').replaceChildren();
     $('pathsEmpty').hidden=false;$('pathsEmpty').textContent='Données indisponibles.';
     $('geolocPie').replaceChildren(make('p','Données indisponibles.','empty-note'));
-    visitMap?.remove();visitMap=null;set('mapStatus','Données indisponibles.');
 }
 async function loadDeliveries(params, signal) {
     const card=$('deliveryCard');
@@ -307,6 +306,7 @@ async function loadAdminData(){
     adminRequest?.abort();
     const controller=new AbortController();adminRequest=controller;
     loadDeliveries(params,controller.signal);
+    const regionMap=renderVisitMap(params,controller.signal);
     $('audienceBody').setAttribute('aria-busy','true');$('audienceError').hidden=true;
     const timeout=setTimeout(()=>controller.abort(),12000);
     try{
@@ -317,9 +317,8 @@ async function loadAdminData(){
         if(adminRequest!==controller)return;
         $('pathsEmpty').textContent='Aucun parcours enregistré sur cette période.';
         renderSummaryStats(data);renderUserGraph(data);renderPathTable(data);renderGeolocPie(data);
-        renderVisitMap(data,controller.signal);
     }catch{if(adminRequest===controller){$('audienceError').hidden=false;resetAudience();}}
-    finally{clearTimeout(timeout);if(adminRequest===controller)$('audienceBody').setAttribute('aria-busy','false');}
+    finally{await regionMap;clearTimeout(timeout);if(adminRequest===controller){$('audienceBody').setAttribute('aria-busy','false');if(controller.signal.aborted&&$('mapBox').getAttribute('aria-busy')==='true')set('mapStatus','Carte momentanément indisponible. Actualisez les statistiques.');$('mapBox').setAttribute('aria-busy','false');}}
 }
 $('prevPeriod').addEventListener('click',()=>{endDate=moveDay(startDate,-1);startDate=moveDay(endDate,1-daysRange);loadAdminData();});
 $('nextPeriod').addEventListener('click',()=>{const nextEnd=moveDay(endDate,daysRange);endDate=nextEnd>parisToday()?parisToday():nextEnd;startDate=moveDay(endDate,1-daysRange);loadAdminData();});

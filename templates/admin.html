@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/leaflet.css">
   <link rel="stylesheet" href="/static/css/finalization.css?v=1">
   <link rel="stylesheet" href="/static/css/fuel-ui.css?v=1">
-  <link rel="stylesheet" href="/static/css/admin.css?v=5">
+  <link rel="stylesheet" href="/static/css/admin.css?v=6">
   <link rel="stylesheet" href="/static/css/admin-setup.css?v=3">
 </head>
 <body class="fuel-ui admin-page">
@@ -111,10 +111,12 @@
             <div class="card-header"><div><h3>Géolocalisation</h3><p class="muted">Autorisations détectées</p></div></div>
             <div id="geolocPie" class="geo-permissions"></div>
           </article>
-          <article class="card" id="mapBox">
-            <div class="card-header"><div><h3>Zones visitées (ancien historique)</h3><p class="muted">La V2 ne collecte pas de coordonnées GPS. Les anciennes données ne sont pas mélangées.</p></div></div>
-            <div class="visit-map-container"><div id="visitMap" aria-label="Carte des régions visitées"></div><p id="mapStatus" class="map-status" role="status"></p></div>
-            <div class="map-key"><span>Moins de visites</span><i></i><span>Plus de visites</span></div>
+          <article class="card" id="mapBox" aria-busy="true">
+            <div class="card-header"><div><h3>Stations consultées par région</h3><p class="muted">Clics de station mesurés avec consentement. Cartographie de la station, jamais du visiteur.</p></div><strong id="regionTotal" aria-label="Consultations de station">-</strong></div>
+            <div class="visit-map-container"><div id="visitMap" aria-label="Carte des régions des stations consultées"></div></div>
+            <div class="map-key"><span>Aucun clic</span><i></i><span>Plus de clics</span></div>
+            <p id="mapStatus" class="map-status" role="status"></p>
+            <div id="regionResults" class="region-results" aria-label="Consultations par région"></div>
           </article>
           <article class="card" id="pathsTableBox">
             <div class="card-header"><div><h3>Parcours les plus fréquents</h3><p class="muted">Les trois premières pages de chaque visiteur</p></div></div>
@@ -161,7 +163,7 @@
 </div>
 <script src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
 <script src="/static/js/admin-product.js?v=4"></script>
-<script src="/static/js/admin.js?v=7"></script>
+<script src="/static/js/admin.js?v=8"></script>
 <script src="/static/js/admin-setup.js?v=ticket-feedback-3"></script>
 </body>
 </html>
