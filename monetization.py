@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 CONSENT_COOKIE = 'fuellytics_privacy'
 CONSENT_SECONDS = 180 * 86400
 DEVICE_COOKIE = 'fuellytics_device'
+PROFILE_COOKIE = 'fuellytics_profile'
 CHECKOUT_COOKIE = 'fuellytics_checkout'
 
 
@@ -18,6 +19,10 @@ def public_url():
 def stripe_key_matches_mode(key, live):
     prefixes = ('sk_live_', 'rk_live_') if live else ('sk_test_', 'rk_test_')
     return isinstance(key, str) and any(key.startswith(prefix) and len(key)>len(prefix) for prefix in prefixes)
+
+
+def purchase_offer_enabled():
+    return os.getenv('PUBLIC_PURCHASE_OFFER_ENABLED','true').strip().lower() == 'true'
 
 
 def settings():
@@ -32,7 +37,7 @@ def settings():
     if live:
         from legal import ready as legal_ready
         ready = ready and origin.scheme == 'https' and os.getenv('LIVE_PAYMENTS_ENABLED') == 'true' and legal_ready() and mail_ready()
-    return dict(mode=mode, ready=bool(ready), livemode=live)
+    return dict(mode=mode, ready=bool(ready and purchase_offer_enabled()), livemode=live)
 
 
 def mail_ready():

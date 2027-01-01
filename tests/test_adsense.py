@@ -108,3 +108,47 @@ def test_old_public_host_redirects_without_webhook_redirect(site, monkeypatch):
     assert client.post(old+"/billing/webhook",content=b"{}").status_code != 308
     assert client.get(DOMAIN+paths[1]).status_code==200
     assert client.get("https://fake.example"+paths[1]).status_code==200
+
+def test_complimentary_profile_is_optional_admin_grant_is_not_payment(site,database,monkeypatch):
+    from models import ComplimentaryProfile,Purchase
+    from monetization import PROFILE_COOKIE
+    from sqlalchemy import select,func
+    from uuid import uuid4
+    client,paths=site
+    monkeypatch.setenv('APP_SECRET','only-fake-test-secret-'*3)
+    assert save(client).status_code==200
+    assert client.get('/monetization/status').json()['profile_reference'] is None
+    with Session(database) as db:assert db.scalar(select(func.count()).select_from(ComplimentaryProfile))==0
+    assert client.post('/account/profile',headers={'Origin':'https://evil.example'}).status_code==403
+    r=client.post('/account/profile',headers=ORIGIN)
+    assert r.status_code==200,r.text
+    ref=r.json()['reference'];token=r.cookies.get(PROFILE_COOKIE)
+    assert token and token!=ref and 'HttpOnly' in r.headers['set-cookie'] and 'Secure' in r.headers['set-cookie']
+    assert token not in r.text
+    own={'Cookie':PROFILE_COOKIE+'='+token}
+    assert client.get('/monetization/status',headers=own).json()['profile_reference']==ref
+    assert not client.get('/monetization/status',headers=own).json()['ad_free']
+    endpoint='/api/admin/setup/profile/'+ref
+    assert client.get(endpoint).status_code==401
+    assert client.get(endpoint,auth=ADMIN).status_code==200
+    body={'enabled':True,'confirmed':True}
+    assert client.post(endpoint+'/gift',auth=ADMIN,headers={'Origin':'https://evil.example'},json=body).status_code==403
+    assert client.post(endpoint+'/gift',auth=ADMIN,headers=ORIGIN,json={'enabled':True,'confirmed':False}).status_code==422
+    assert client.post(endpoint+'/gift',auth=ADMIN,headers=ORIGIN,json=body).json()['active']
+    assert client.get('/monetization/status',headers=own).json()['gift_ad_free']
+    assert client.get('/ads/banner',headers=own).status_code==204
+    assert client.get('/ads/adsense/station',headers=own).json()['configuration'] is None
+    assert 'data-network-ad' not in client.get(paths[1],headers=own).text
+    assert 'data-network-ad' not in client.get('/prix-carburant/aix-en-provence/e10',headers=own).text
+    fake={'Cookie':PROFILE_COOKIE+'='+ref}
+    assert not client.get('/monetization/status',headers=fake).json()['ad_free']
+    assert client.get('/ads/adsense/station',headers=fake).json()['configuration'] is not None
+    with Session(database) as db:
+        assert db.scalar(select(func.count()).select_from(Purchase))==0
+        row=db.get(ComplimentaryProfile,ref)
+        assert row.token_hash==billing.digest(token) and row.token_hash!=token
+    monkeypatch.setenv('PAYMENTS_MODE','live')
+    assert client.get('/monetization/status',headers=own).json()['gift_ad_free']
+    assert not client.post(endpoint+'/gift',auth=ADMIN,headers=ORIGIN,json={'enabled':False,'confirmed':True}).json()['active']
+    assert not client.get('/monetization/status',headers=own).json()['ad_free']
+    assert client.get('/ads/adsense/station',headers=own).json()['configuration'] is not None

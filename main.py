@@ -100,10 +100,10 @@ async def favicon():
 def root(request:Request,response:Response,background:BackgroundTasks,db:Session=Depends(get_db)):
     import json
     import billing
-    from monetization import DEVICE_COOKIE
+    from monetization import DEVICE_COOKIE, purchase_offer_enabled
     from advertising import campaign
-    who=billing.identity(db,request.cookies.get(DEVICE_COOKIE))
-    value=dict(ad_free=bool(who and who['ad_free']),campaign=None if who and who['ad_free'] else campaign(db))
+    free=billing.is_ad_free(db,request)
+    value=dict(purchase_offer_enabled=purchase_offer_enabled(),ad_free=free,campaign=None if free else campaign(db))
     bootstrap='<script id="monetizationBootstrap" type="application/json">'+json.dumps(value).replace('<','\\u003c')+'</script>'
     account.private(response)
     count_page(background,db,"map")
@@ -117,7 +117,10 @@ def overview(background:BackgroundTasks, db:Session=Depends(get_db)):
 @app.get("/about", response_class=HTMLResponse)
 def about(background:BackgroundTasks, db:Session=Depends(get_db)):
     count_page(background,db,"about")
-    return render_public_template("about.html","/about")
+    from monetization import purchase_offer_enabled
+    html=render_public_template("about.html","/about")
+    if not purchase_offer_enabled():html=html.replace("L’achat Sans Pub est un paiement unique de 2 €.", "Les nouveaux achats Sans Pub ne sont pas proposés actuellement. Les accès déjà achetés restent restaurables.").replace("Paramètres et Sans Pub","Paramètres")
+    return html
 
 @app.get("/admin", response_class=HTMLResponse)
 async def admin_page(

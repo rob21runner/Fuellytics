@@ -49,8 +49,7 @@ def eligible(request, db, placement):
         return None
     try:
         # Never interpret a billing DB failure as a free browser.
-        who = billing.identity(db, request.cookies.get(DEVICE_COOKIE), touch=False)
-        if who and who["ad_free"]:
+        if billing.is_ad_free(db,request,touch=False):
             return None
         data = settings(db)
         slot = data[PLACEMENTS[placement]]

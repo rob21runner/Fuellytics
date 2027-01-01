@@ -201,3 +201,7 @@ Sources: [Stripe fulfillment](https://docs.stripe.com/checkout/fulfillment),
 [Stripe webhook verification](https://docs.stripe.com/events/manage-webhook-endpoints),
 [Checkout API](https://docs.stripe.com/api/checkout/sessions/create),
 [CNIL guidance on optional trackers and contextual advertising](https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies/FAQ).
+
+**Pause commerciale :** `PUBLIC_PURCHASE_OFFER_ENABLED=false` masque les promotions Sans Pub et bloque la création de Checkout en test comme en live. Les webhooks, les activations déjà payées, la restauration, les rétractations et l’administration restent opérationnels. Remettre à true lorsque l’offre doit être proposée. Une installation mise à jour sans cette variable conserve le comportement précédent.
+
+**Avantage offert :** l'utilisateur crée explicitement une référence de profil anonyme depuis ses paramètres. L'administrateur recherche la référence exacte et accorde/révoque Sans Pub. Le secret du cookie HttpOnly est distinct du code public, stocké sous forme de condensat. Aucun compte email, aucune transaction Stripe, aucun revenu fictif, ni lien avec les statistiques ; l'avantage reste indépendant du mode Stripe. Profil valable un an, renouvelé lors d’une consultation de son statut à moins de 30 jours de l’expiration ; un cookie perdu nécessite une nouvelle référence et intervention du support. La migration 0015 ajoute la table complimentary_profile (runtime SELECT, INSERT, UPDATE).

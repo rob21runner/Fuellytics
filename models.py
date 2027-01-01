@@ -191,6 +191,19 @@ class Purchase(Base):
     __table_args__ = (Index('ix_purchase_user_status','user_id','status'),)
 
 
+class ComplimentaryProfile(Base):
+    """Optional browser-only support reference; not a payment or analytics identity."""
+    __tablename__ = 'complimentary_profile'
+    id = Column(String(36), primary_key=True)
+    token_hash = Column(String(64), nullable=False, unique=True)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    granted_at = Column(DateTime(timezone=True))
+    revoked_at = Column(DateTime(timezone=True))
+    updated_by = Column(String(128))
+    __table_args__ = (Index('ix_complimentary_profile_expiry','expires_at'),)
+
+
 class SupportTicket(Base):
     __tablename__ = 'support_ticket'
     id = Column(String(36), primary_key=True)

@@ -39,9 +39,9 @@
 </section>
 </div>
 <div class="settings-column">
-<section class="account-card purchase-card"><div class="purchase-heading"><h2>Fuellytics Sans Pub</h2><span id="accessBadge" class="access-badge">Vérification</span></div>
-<p class="account-price">2 € <small>une seule fois</small></p>
-<p>Retirez les publicités sur ce navigateur ou appareil installé, définitivement. Un achat = un appareil. Sans abonnement ni création de compte.</p>
+<section id="purchaseCard" class="account-card purchase-card" data-offer-default><div class="purchase-heading"><h2>Fuellytics Sans Pub</h2><span id="accessBadge" class="access-badge">Vérification</span></div>
+<p id="purchasePrice" class="account-price">2 € <small>une seule fois</small></p>
+<p id="purchaseDescription">Retirez les publicités sur ce navigateur ou appareil installé, définitivement. Un achat = un appareil. Sans abonnement ni création de compte.</p>
 <p id="paymentMode" class="account-note" hidden>Mode test : aucun achat réel.</p>
 <label class="legal-consent"><input id="acceptSalesTerms" type="checkbox"> <span>J’ai lu et j’accepte les <a href="/cgv" target="_blank" rel="noopener">CGV</a>. <a href="/confidentialite" target="_blank" rel="noopener">Confidentialité</a>.</span></label>
 <button id="buyAdFree" type="button" disabled>Retirer les pubs · 2 €</button>
@@ -51,6 +51,9 @@
 <section id="magicActivation" class="account-card" hidden><h2>Récupérer Sans Pub</h2>
 <p>Votre lien personnel est valable 15 minutes. Choisissez l’achat à transférer sur cet appareil.</p><button id="activateMagic" type="button">Voir mes achats</button>
 <p id="magicStatus" role="status"></p><div id="replaceDevices"></div></section>
+<section class="account-card" id="profileCard"><h2>Mon profil</h2><p class="settings-muted">Une référence de support facultative, liée uniquement à ce navigateur. Aucune adresse e-mail ni création de compte.</p><button id="createProfile" type="button" class="settings-primary">Obtenir ma référence</button><div id="profileIdentity" class="support-identity" hidden><small>Référence à communiquer au support</small><div><code id="profileReference"></code><button type="button" id="copyProfileReference">Copier</button></div><p class="settings-muted">Ce code seul ne permet pas de se connecter. Il permet au support d’offrir Sans Pub sur ce navigateur.</p></div><p id="profileStatus" role="status"></p></section>
+<section class="account-card" id="restorePrompt" data-restore-default><h2>Achats existants</h2><p class="settings-muted">Vous avez déjà acheté Sans Pub ? Retrouvez votre accès ou contactez l’assistance.</p><button id="manageExistingPurchase" type="button" aria-controls="purchaseSupportControls" aria-expanded="false">Restaurer un achat existant</button></section>
+<div id="purchaseSupportControls" data-offer-default>
 <section class="account-card"><h2>Restaurer un achat</h2>
 <p>Changement d’appareil ou cookies supprimés ? Recevez un lien sécurisé pour retrouver votre achat, sans repayer. Un transfert désactive l’ancien appareil.</p>
 <form id="emailRecoveryForm"><label for="autoRecoveryEmail">Adresse e-mail utilisée lors du paiement</label>
@@ -74,10 +77,11 @@
 <form id="transferForm"><label for="transferCode">Code transmis par l’assistance</label>
 <input id="transferCode" type="password" maxlength="64" required autocomplete="off" spellcheck="false">
 <button id="transferSubmit" type="submit" class="settings-primary">Réactiver Sans Pub</button></form><p id="transferStatus" role="status"></p></section>
+</div>
 <section id="devicesSection" class="account-card" hidden><h2>Mon appareil</h2><p id="accountEmail"></p>
 <p id="verifyEmailNote" hidden>Les achats historiques conservent leurs avantages d’origine.</p>
 <div id="devicesList"></div></section>
 </div>
 </div>
 <footer><a href="/">Retour à Fuellytics</a></footer>
-</main><script src="/static/js/monetization.js?v=5"></script><script src="/static/js/base.js?v=0.3"></script><script src="/static/js/settings.js?v=2"></script><script src="/static/js/account.js?v=9"></script></body></html>
+</main><script src="/static/js/monetization.js?v=6"></script><script src="/static/js/base.js?v=0.3"></script><script src="/static/js/settings.js?v=2"></script><script src="/static/js/account.js?v=11"></script></body></html>

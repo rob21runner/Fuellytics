@@ -152,6 +152,7 @@
         <article class="card"><h3>Origine des statistiques</h3><p id="setupAudienceNote" class="muted"></p><dl class="detail-list"><div><dt>Événements détaillés consentis en V2</dt><dd id="setupEvents">—</dd></div><div><dt>Premier événement</dt><dd id="setupFirst">—</dd></div><div><dt>Dernier événement</dt><dd id="setupLast">—</dd></div></dl>
           <h3>Historique V1 (distinct)</h3><p id="legacySummary" class="muted">Chargement…</p><p class="muted">Le résumé agrégé ne contient ni identifiant personnel, ni coordonnées GPS. Les visiteurs V1 et V2 ne sont jamais additionnés.</p>
         </article>
+        <article class="card"><h3>Offrir Sans Pub</h3><p class="muted">Saisissez la référence du profil communiquée par l’utilisateur. L’avantage est lié à son navigateur, ne crée aucun paiement et peut être retiré.</p><form id="giftSearch"><label for="giftReference">Référence du profil</label><input id="giftReference" maxlength="36" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" required autocomplete="off" spellcheck="false"><button id="giftSubmit" class="button primary-button" type="submit">Rechercher le profil</button></form><div id="giftResult"></div><p id="giftStatus" class="muted" role="status"></p></article>
         <article class="card"><h3>Assistance Sans Pub</h3><p class="muted">Une référence d’achat permet de retrouver son dossier, pas de l’activer. Pour chaque ticket, vérifiez la preuve d’achat ou la maîtrise de l’adresse de paiement avant d’émettre un code personnel.</p>
           <form id="supportSearch"><label for="supportReference">Référence de support</label><input id="supportReference" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" required maxlength="36" autocomplete="off" spellcheck="false"><button class="button primary-button" id="supportSubmit" type="submit">Rechercher l’achat</button></form>
           <div id="supportResult" class="muted" role="status"></div><hr><h4>Tickets d’assistance</h4><button type="button" id="ticketRefresh" class="button">Actualiser les tickets</button><p id="ticketStatus" role="status" class="muted"></p><div id="ticketList"></div>
@@ -164,6 +165,6 @@
 <script src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
 <script src="/static/js/admin-product.js?v=4"></script>
 <script src="/static/js/admin.js?v=8"></script>
-<script src="/static/js/admin-setup.js?v=legal-1"></script>
+<script src="/static/js/admin-setup.js?v=gift-1"></script>
 </body>
 </html>

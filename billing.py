@@ -21,8 +21,8 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from fuel_data import utc
-from models import UserAccount, Entitlement, Device, Purchase, MagicLink, PaymentEvent, RefundedPayment, SensitiveRate
-from monetization import DEVICE_COOKIE, public_url, settings
+from models import UserAccount, Entitlement, Device, Purchase, MagicLink, PaymentEvent, RefundedPayment, SensitiveRate, ComplimentaryProfile
+from monetization import DEVICE_COOKIE, PROFILE_COOKIE, public_url, settings
 
 
 STRIPE_CHECKOUT_API_VERSION = "2026-09-30.endive"
@@ -96,6 +96,22 @@ def identity(db, raw, *, touch=True):
         if not updated.rowcount:
             return None
     return dict(device=device,user=user,ad_free=status=='active')
+
+
+def complimentary_profile(db, raw):
+    if not raw or not isinstance(raw,str) or len(raw)>128:
+        return None
+    return db.scalar(select(ComplimentaryProfile).where(ComplimentaryProfile.token_hash==digest(raw),ComplimentaryProfile.expires_at>now()))
+
+
+def complimentary_active(profile):
+    return bool(profile and profile.granted_at and not profile.revoked_at and utc(profile.expires_at)>now())
+
+
+def is_ad_free(db, request, *, touch=True):
+    paid=identity(db,request.cookies.get(DEVICE_COOKIE),touch=touch)
+    if paid and paid['ad_free']:return True
+    return complimentary_active(complimentary_profile(db,request.cookies.get(PROFILE_COOKIE)))
 
 
 def active_devices(db,user_id):

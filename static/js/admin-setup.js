@@ -5,7 +5,7 @@
  const money=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
  const date=value=>value?new Date(value.endsWith('Z')||/[+-]\d{2}:\d{2}$/.test(value)?value:value+'Z').toLocaleString('fr-FR'):'Aucun événement';
  const set=(id,value)=>{$(id).textContent=value;};
- const checks=[['app_secret','APP_SECRET · clé interne ≥ 32 caractères'],['stripe_key','STRIPE_SECRET_KEY · clé du mode choisi'],['webhook_secret','STRIPE_WEBHOOK_SECRET · signature du webhook'],['https','PUBLIC_BASE_URL · HTTPS'],['live_enabled','LIVE_PAYMENTS_ENABLED · activation réelle'],['legal_ready','Informations légales · configuration validée']];
+ const checks=[['app_secret','APP_SECRET · clé interne ≥ 32 caractères'],['stripe_key','STRIPE_SECRET_KEY · clé du mode choisi'],['webhook_secret','STRIPE_WEBHOOK_SECRET · signature du webhook'],['https','PUBLIC_BASE_URL · HTTPS'],['live_enabled','LIVE_PAYMENTS_ENABLED · activation réelle'],['legal_ready','Informations légales · configuration validée'],['purchase_offer_enabled','PUBLIC_PURCHASE_OFFER_ENABLED · offre publique']];
  const api=async(path,body)=>{const response=await fetch(path,{cache:'no-store',mode:'same-origin',referrerPolicy:'same-origin',method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const d=await response.json().catch(()=>null);if(!response.ok||!d)throw new Error(typeof d?.detail==='string'?d.detail:response.status===403?'Accès refusé. Rechargez l’administration depuis le domaine principal.':'Données momentanément indisponibles.');return d;};
  let pending=false;
  async function load(){
@@ -51,6 +51,15 @@
  function element(tag,text,className){
    const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el;
  }
+ const giftSearch=$('giftSearch');
+ if(giftSearch)giftSearch.onsubmit=async e=>{
+   e.preventDefault();const button=$('giftSubmit'),result=$('giftResult'),ref=$('giftReference').value.trim();button.disabled=true;result.replaceChildren();set('giftStatus','Recherche…');
+   function render(d){result.replaceChildren(element('p',d.active?'Sans Pub offert actif':d.expired?'Profil expiré':'Aucun avantage offert'));if(d.expired)return;
+     const change=element('button',d.active?'Retirer l’avantage offert':'Offrir Sans Pub','button primary-button');change.type='button';result.append(change);
+     change.onclick=async()=>{if(!confirm(d.active?'Retirer Sans Pub offert sur ce navigateur ?':'Offrir Sans Pub gratuitement à ce profil ?'))return;change.disabled=true;try{const next=await api('/api/admin/setup/profile/'+encodeURIComponent(ref)+'/gift',{enabled:!d.active,confirmed:true});render(next);set('giftStatus','Modification enregistrée.');}catch(error){set('giftStatus',error.message);change.disabled=false;}};
+   }
+   try{render(await api('/api/admin/setup/profile/'+encodeURIComponent(ref)));set('giftStatus','Profil trouvé.');}catch(error){set('giftStatus',error.message);}finally{button.disabled=false;}
+ };
  function choice(name,value,label){
    const node=element('label'),input=element('input');input.type='radio';input.name=name;input.value=value;node.append(input,document.createTextNode(' '+label));return node;
  }

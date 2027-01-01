@@ -82,7 +82,7 @@
         const title=document.createElement('strong');title.textContent=ad.title;link.append(title);
         if(ad.text){const text=document.createElement('span');text.textContent=ad.text;link.append(text);}
         const top=document.createElement('div');top.className='ad-label';
-        const remove=document.createElement('a');remove.href='/account';remove.textContent='Sans pub · 2 €';top.append(label,remove);
+        const remove=document.createElement('a');remove.href='/account';remove.textContent='Sans pub · 2 €';top.append(label);if(config.purchase_offer_enabled===true)top.append(remove);
         box.append(top,link);return box;
     }
     function appendStation(container){

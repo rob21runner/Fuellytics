@@ -613,3 +613,20 @@ def test_restricted_stripe_keys_match_test_and_live_only(monkeypatch):
     assert settings()['ready']
     monkeypatch.setenv('STRIPE_SECRET_KEY','rk_live_fixture')
     assert not settings()['ready']
+
+def test_offer_hidden_disables_new_checkout_but_allows_existing_activation(database,monkeypatch):
+    client=client_for(database)
+    order=start(client,database,monkeypatch)
+    monkeypatch.setenv('PUBLIC_PURCHASE_OFFER_ENABLED','false')
+    state=client.get('/monetization/status').json()
+    assert state['purchase_offer_enabled'] is False
+    assert state['checkout_ready'] is False
+    r=client.post('/billing/checkout',headers={'Idempotency-Key':str(uuid4())})
+    assert r.status_code==503
+    assert deliver(client,event_for(order)).status_code==200
+    res=client.post('/billing/activate',json={'session_id':order.stripe_session_id})
+    assert res.status_code==200 and res.json()['ad_free']
+    state=client.get('/monetization/status').json()
+    assert state['ad_free'] and not state['checkout_ready']
+    assert 'id="purchaseCard" class="account-card purchase-card" hidden' in client.get('/account').text
+    assert '"purchase_offer_enabled": false' in client.get('/').text

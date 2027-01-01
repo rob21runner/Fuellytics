@@ -16,8 +16,8 @@ from sqlalchemy.orm import Session
 from db import get_db
 import billing
 from fuel_data import utc
-from models import Purchase, UserAccount, Device, MagicLink, SupportTicket
-from monetization import DEVICE_COOKIE, CHECKOUT_COOKIE, CONSENT_COOKIE, CONSENT_SECONDS, public_url, settings, mail_ready, consent_value, analytics_allowed
+from models import Purchase, UserAccount, Device, MagicLink, SupportTicket, ComplimentaryProfile
+from monetization import DEVICE_COOKIE, PROFILE_COOKIE, CHECKOUT_COOKIE, CONSENT_COOKIE, CONSENT_SECONDS, public_url, settings, mail_ready, consent_value, analytics_allowed, purchase_offer_enabled
 
 from advertising import campaign
 
@@ -64,8 +64,11 @@ def required(request,db):
 def status(request,db):
     who=current(request,db)
     cfg=settings()
-    return dict(ad_free=bool(who and who['ad_free']),checkout_ready=cfg['ready'],recovery_ready=len(os.getenv('APP_SECRET',''))>=32,legacy_recovery_ready=mail_ready(),automatic_recovery_ready=mail_ready(),
-        payment_mode=cfg['mode'],price_cents=200,currency='eur',campaign=None if who and who['ad_free'] else campaign(db),
+    profile=billing.complimentary_profile(db,request.cookies.get(PROFILE_COOKIE))
+    gifted=billing.complimentary_active(profile)
+    free=bool(who and who['ad_free']) or gifted
+    return dict(ad_free=free,gift_ad_free=gifted,profile_reference=profile.id if profile else None,purchase_offer_enabled=purchase_offer_enabled(),checkout_ready=cfg['ready'],recovery_ready=len(os.getenv('APP_SECRET',''))>=32,legacy_recovery_ready=mail_ready(),automatic_recovery_ready=mail_ready(),
+        payment_mode=cfg['mode'],price_cents=200,currency='eur',campaign=None if free else campaign(db),
         analytics=analytics_allowed(request),account=None if not who else dict(email=who['user'].email, support_reference=who['device'].purchase_id or who['user'].id, legacy=who['device'].purchase_id is None,
         email_verified=who['device'].email_verified,current_device_id=who['device'].id,
         devices=[billing.device_view(d) for d in billing.active_devices(db,who['user'].id)] if who['device'].email_verified and not who['device'].purchase_id else [billing.device_view(who['device'])]))
@@ -74,16 +77,42 @@ def status(request,db):
 @router.get('/account',response_class=HTMLResponse)
 def account_page(response:Response):
     private(response)
-    with open('templates/account.html',encoding='utf-8') as f:return apply_public_chrome(f.read(),'/account')
+    offer=purchase_offer_enabled()
+    with open('templates/account.html',encoding='utf-8') as f:
+        html=f.read().replace('data-offer-default', '' if offer else 'hidden').replace('data-restore-default','hidden' if offer else '')
+    if not offer:html=html.replace('Votre véhicule, vos préférences et votre accès Sans Pub.','Votre véhicule, vos préférences et votre confidentialité.')
+    return apply_public_chrome(html,'/account')
 
 
 @router.get('/monetization/status')
 def account_status(request:Request,response:Response,db:Session=Depends(get_db)):
     private(response)
     data=status(request,db)
-    if data['ad_free']:
+    if data['account'] and data['ad_free'] and DEVICE_COOKIE in request.cookies:
         cookie(response,DEVICE_COOKIE,request.cookies[DEVICE_COOKIE],365*86400)
+    if data['profile_reference'] and PROFILE_COOKIE in request.cookies:
+        profile=billing.complimentary_profile(db,request.cookies[PROFILE_COOKIE])
+        if profile and utc(profile.expires_at)<billing.now()+timedelta(days=30):
+            profile.expires_at=billing.now()+timedelta(days=365);db.commit()
+            cookie(response,PROFILE_COOKIE,request.cookies[PROFILE_COOKIE],365*86400)
     return data
+
+
+@router.post('/account/profile')
+def profile_create(request:Request,response:Response,db:Session=Depends(get_db)):
+    same_origin(request);private(response)
+    limit(request,db,'profile-create',8)
+    raw=request.cookies.get(PROFILE_COOKIE)
+    profile=billing.complimentary_profile(db,raw)
+    if not profile:
+        raw=secrets.token_urlsafe(32)
+        profile=ComplimentaryProfile(id=str(uuid4()),token_hash=billing.digest(raw),created_at=billing.now(),expires_at=billing.now()+timedelta(days=365))
+        db.add(profile)
+    else:
+        profile.expires_at=billing.now()+timedelta(days=365)
+    db.commit()
+    cookie(response,PROFILE_COOKIE,raw,365*86400)
+    return dict(reference=profile.id,ad_free=billing.complimentary_active(profile))
 
 
 class PrivacyInput(BaseModel):
@@ -104,8 +133,7 @@ def privacy_preferences(data:PrivacyInput,request:Request,response:Response):
 @router.get('/ads/banner')
 def ad_banner(request:Request,response:Response,db:Session=Depends(get_db)):
     private(response)
-    who=current(request,db)
-    value=None if who and who['ad_free'] else campaign(db)
+    value=None if billing.is_ad_free(db,request) else campaign(db)
     if value is None:return Response(status_code=204,headers=dict(response.headers))
     return value
 
@@ -118,8 +146,7 @@ def start_checkout(request:Request,request_key:str=Header(alias='Idempotency-Key
     if settings()['livemode'] and request.headers.get('X-Legal-Terms-Version') != VERSION:
         raise HTTPException(422,'Acceptez les conditions générales de vente avant de commander.')
     limit(request,db,'checkout',10)
-    who=current(request,db)
-    if who and who['ad_free']:raise HTTPException(409,'Cet appareil bénéficie déjà du sans publicité.')
+    if billing.is_ad_free(db,request):raise HTTPException(409,'Cet appareil bénéficie déjà du sans publicité.')
     try:request_key=str(UUID(request_key))
     except ValueError:raise HTTPException(422,'Identifiant de demande invalide.') from None
     raw=request.cookies.get(CHECKOUT_COOKIE) or secrets.token_urlsafe(32)

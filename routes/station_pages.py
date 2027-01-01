@@ -23,7 +23,7 @@ from station_seo import (PREFIX, clean, current_fresh, identity_complete, known_
 
 router = APIRouter(tags=["public station pages"])
 PAGE = Template((Path(__file__).resolve().parents[1] / "templates" / "station-page.html").read_text(encoding="utf-8"))
-SCRIPTS = """<script src="/static/js/monetization.js?v=5"></script>
+SCRIPTS = """<script src="/static/js/monetization.js?v=6"></script>
 <script src="/static/js/audience-choice.js?v=2"></script>
 <script src="/static/js/daily-audience.js?v=1" defer></script>"""
 

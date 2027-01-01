@@ -240,7 +240,6 @@ def admin_image(key: UUID, db: Session = Depends(get_db), _=Depends(check_admin)
 
 @router.get("/ads/creative/{key}")
 def public_image(key: UUID, request: Request, db: Session = Depends(get_db)):
-    who = billing.identity(db, request.cookies.get(DEVICE_COOKIE))
-    if who and who["ad_free"]:
+    if billing.is_ad_free(db,request):
         raise HTTPException(404, "Image introuvable.")
     return creative_response(db, key, public=True)

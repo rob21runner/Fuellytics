@@ -15,8 +15,8 @@ from sqlalchemy.orm import Session
 
 import billing
 from db import get_db
-from models import UserAccount, Entitlement, Device, Purchase, Interaction, PaymentEvent, SupportTicket
-from monetization import settings, public_url, mail_ready, stripe_key_matches_mode
+from models import UserAccount, Entitlement, Device, Purchase, Interaction, PaymentEvent, SupportTicket, ComplimentaryProfile
+from monetization import settings, public_url, mail_ready, stripe_key_matches_mode, purchase_offer_enabled
 from routes.account import private, same_origin
 from routes.admin import check_admin
 
@@ -78,7 +78,7 @@ def setup(response: Response, db: Session = Depends(get_db), _=Depends(check_adm
                    "stripe_key": stripe_key_matches_mode(key,cfg['livemode']),
                    "webhook_secret": os.getenv("STRIPE_WEBHOOK_SECRET", "").startswith("whsec_"),
                    "https": public_url().startswith("https://"),
-                   "live_enabled": os.getenv("LIVE_PAYMENTS_ENABLED") == "true", "legal_ready": __import__("legal").ready()},
+                   "live_enabled": os.getenv("LIVE_PAYMENTS_ENABLED") == "true", "purchase_offer_enabled": purchase_offer_enabled(), "legal_ready": __import__("legal").ready()},
         "purchases": {"paid": counts.get("paid", 0), "refunded": counts.get("refunded", 0),
                       "pending": counts.get("pending", 0), "active": active, "devices": devices,
                       "gross_active_cents": counts.get("paid", 0) * 200,
@@ -146,6 +146,39 @@ def tickets(response:Response,db:Session=Depends(get_db),_=Depends(check_admin))
                            expires_at=item.expires_at.isoformat() if item.expires_at else None,
                            purchases=matching))
     return dict(tickets=result)
+
+
+def gift_view(profile):
+    return dict(reference=profile.id,active=billing.complimentary_active(profile),expired=billing.now()>=billing.utc(profile.expires_at),created_at=profile.created_at.isoformat())
+
+
+@router.get('/profile/{reference}')
+def read_profile(reference:UUID,response:Response,db:Session=Depends(get_db),_=Depends(check_admin)):
+    private(response)
+    profile=db.get(ComplimentaryProfile,str(reference))
+    if not profile:raise HTTPException(404,'Profil introuvable.')
+    return gift_view(profile)
+
+
+class GiftInput(BaseModel):
+    model_config=ConfigDict(extra='forbid',strict=True)
+    enabled:bool
+    confirmed:Literal[True]
+
+
+@router.post('/profile/{reference}/gift')
+def change_gift(reference:UUID,data:GiftInput,request:Request,response:Response,db:Session=Depends(get_db),admin=Depends(check_admin)):
+    ticket_origin(request);private(response)
+    profile=db.scalar(select(ComplimentaryProfile).where(ComplimentaryProfile.id==str(reference)).with_for_update())
+    if not profile or billing.utc(profile.expires_at)<=billing.now():
+        raise HTTPException(404,'Profil introuvable ou expiré.')
+    if data.enabled and not billing.complimentary_active(profile):
+        profile.granted_at=billing.now();profile.revoked_at=None
+    elif not data.enabled and billing.complimentary_active(profile):
+        profile.revoked_at=billing.now()
+    profile.updated_by=admin[:128]
+    db.commit()
+    return gift_view(profile)
 
 
 class ReviewInput(BaseModel):

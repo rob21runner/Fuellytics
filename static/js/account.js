@@ -5,7 +5,7 @@
     try{if(!session)session=sessionStorage.getItem(pendingKey);else if(/^cs_[A-Za-z0-9_]+$/.test(session))sessionStorage.setItem(pendingKey,session);}catch{}
     if(session&&!/^cs_[A-Za-z0-9_]+$/.test(session))session=null;
     function clearPending(){session=null;try{sessionStorage.removeItem(pendingKey);}catch{}}
-    let paymentMode=null,checkoutReady=false;
+    let paymentMode=null,checkoutReady=false,supportExpanded=false;
     history.replaceState(null,'','/account');
     const $=id=>document.getElementById(id);
     async function readApiResponse(response,fallback='Demande momentanément indisponible. Réessayez.'){
@@ -25,14 +25,24 @@
         const name=document.createElement('strong');name.textContent=device.label+(current?' · cet appareil':'');
         const date=document.createElement('small');date.textContent='Dernière utilisation : '+new Date(device.last_seen_at).toLocaleDateString('fr-FR');copy.append(name,date);box.append(copy);return box;
     }
+    $('manageExistingPurchase').onclick=()=>{supportExpanded=true;$('purchaseSupportControls').hidden=false;$('restorePrompt').hidden=true;$('manageExistingPurchase').setAttribute?.('aria-expanded','true');$('autoRecoveryEmail').focus?.();};
+    $('createProfile').onclick=async()=>{const btn=$('createProfile');btn.disabled=true;try{await api('/account/profile',{});await load();}catch(e){$('profileStatus').textContent=e.message;}finally{btn.disabled=false;}};
+    $('copyProfileReference').onclick=async()=>{try{await navigator.clipboard.writeText($('profileReference').textContent);$('profileStatus').textContent='Référence copiée.';}catch{$('profileStatus').textContent='Copiez la référence affichée.';}};
     async function load(){
         const state=await api('/monetization/status');
-        paymentMode=state.payment_mode;checkoutReady=state.checkout_ready;
-        $('accessBadge').textContent=state.ad_free?'Sans Pub actif':'Version gratuite';$('accessBadge').dataset.active=String(state.ad_free);
+        paymentMode=state.payment_mode;const offer=state.purchase_offer_enabled!==false;checkoutReady=offer&&state.checkout_ready;
+        $('purchaseCard').hidden=!offer&&!state.account&&!session;
+        $('profileIdentity').hidden=!state.profile_reference;$('profileReference').textContent=state.profile_reference||'';
+        $('createProfile').hidden=Boolean(state.profile_reference);
+        $('profileStatus').textContent=state.gift_ad_free?'Sans Pub offert et actif sur ce profil.':state.profile_reference?'Référence prête.':' ';
+        $('purchasePrice').hidden=!offer;$('purchaseDescription').hidden=!offer;
+        const showSupport=offer||supportExpanded||Boolean(state.account)||Boolean(magic)||Boolean(session);
+        $('purchaseSupportControls').hidden=!showSupport;$('restorePrompt').hidden=showSupport;
+        $('accessBadge').textContent=state.gift_ad_free?'Sans Pub offert':state.ad_free?'Sans Pub actif':'Version gratuite';$('accessBadge').dataset.active=String(state.ad_free);
         $('supportIdentity').hidden=!state.account?.support_reference;
         $('supportId').textContent=state.account?.support_reference||'';
-        $('acceptSalesTerms').closest?.('.legal-consent')?.toggleAttribute('hidden',state.ad_free||Boolean(session));$('buyAdFree').hidden=state.ad_free||Boolean(session);$('buyAdFree').disabled=!checkoutReady||Boolean(session)||!$('acceptSalesTerms').checked;
-        $('paymentMode').hidden=state.payment_mode!=='test'||!state.checkout_ready;
+        $('acceptSalesTerms').closest?.('.legal-consent')?.toggleAttribute('hidden',!offer||state.ad_free||Boolean(session));$('buyAdFree').hidden=!offer||state.ad_free||Boolean(session);$('buyAdFree').disabled=!checkoutReady||Boolean(session)||!$('acceptSalesTerms').checked;
+        $('paymentMode').hidden=!offer||state.payment_mode!=='test'||!state.checkout_ready;
         $('purchaseStatus').textContent=state.ad_free?'Sans publicité activé sur cet appareil.':state.checkout_ready?'Paiement sécurisé · achat unique, sans abonnement.':'L’achat n’est pas encore disponible.';
         $('sendRecovery').disabled=!state.recovery_ready;
         $('sendEmailRecovery').disabled=!state.automatic_recovery_ready;
