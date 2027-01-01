@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 import billing
 from db import get_db
 from models import UserAccount, Entitlement, Device, Purchase, Interaction, PaymentEvent, SupportTicket
-from monetization import settings, public_url, mail_ready
+from monetization import settings, public_url, mail_ready, stripe_key_matches_mode
 from routes.account import private, same_origin
 from routes.admin import check_admin
 
@@ -60,7 +60,6 @@ def setup(response: Response, db: Session = Depends(get_db), _=Depends(check_adm
     private(response)
     cfg = settings()
     key = os.getenv("STRIPE_SECRET_KEY", "")
-    expected = "sk_live_" if cfg["livemode"] else "sk_test_"
     counts = dict(db.execute(select(Purchase.status, func.count()).where(
         Purchase.livemode.is_(cfg["livemode"])).group_by(Purchase.status)).all())
     total, first, last = db.execute(select(func.count(Interaction.id), func.min(Interaction.timestamp),
@@ -76,7 +75,7 @@ def setup(response: Response, db: Session = Depends(get_db), _=Depends(check_adm
         "payment_mode": cfg["mode"], "checkout_ready": cfg["ready"], "recovery_ready": len(os.getenv("APP_SECRET",""))>=32, "automatic_recovery_ready": mail_ready(),
         "legal_missing": __import__("legal").missing(), "public_url": public_url(), "webhook_url": public_url() + "/billing/webhook",
         "checks": {"app_secret": len(os.getenv("APP_SECRET", "")) >= 32,
-                   "stripe_key": key.startswith(expected),
+                   "stripe_key": stripe_key_matches_mode(key,cfg['livemode']),
                    "webhook_secret": os.getenv("STRIPE_WEBHOOK_SECRET", "").startswith("whsec_"),
                    "https": public_url().startswith("https://"),
                    "live_enabled": os.getenv("LIVE_PAYMENTS_ENABLED") == "true", "legal_ready": __import__("legal").ready()},

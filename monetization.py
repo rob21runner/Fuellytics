@@ -15,6 +15,11 @@ def public_url():
     return os.getenv('PUBLIC_BASE_URL', 'http://127.0.0.1:8010').rstrip('/')
 
 
+def stripe_key_matches_mode(key, live):
+    prefixes = ('sk_live_', 'rk_live_') if live else ('sk_test_', 'rk_test_')
+    return isinstance(key, str) and any(key.startswith(prefix) and len(key)>len(prefix) for prefix in prefixes)
+
+
 def settings():
     mode = os.getenv('PAYMENTS_MODE', 'test')
     key = os.getenv('STRIPE_SECRET_KEY', '')
@@ -23,7 +28,7 @@ def settings():
     valid_origin = origin.scheme in ('http','https') and bool(origin.hostname) and not origin.username and not origin.query and not origin.fragment and origin.path == ''
     live = mode == 'live'
     ready = (valid_origin and len(os.getenv('APP_SECRET', '')) >= 32 and mode in ('test','live')
-             and key.startswith('sk_live_' if live else 'sk_test_') and os.getenv('STRIPE_WEBHOOK_SECRET','').startswith('whsec_'))
+             and stripe_key_matches_mode(key, live) and os.getenv('STRIPE_WEBHOOK_SECRET','').startswith('whsec_'))
     if live:
         from legal import ready as legal_ready
         ready = ready and origin.scheme == 'https' and os.getenv('LIVE_PAYMENTS_ENABLED') == 'true' and legal_ready() and mail_ready()

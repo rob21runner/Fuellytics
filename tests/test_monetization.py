@@ -597,3 +597,19 @@ def test_ticket_actions_on_configured_https_alias_only(database,monkeypatch):
     with Session(database) as db:
         item=db.get(SupportTicket,ticket['ticket_reference'])
         assert item.status=='closed' and item.code_hash is None
+
+def test_restricted_stripe_keys_match_test_and_live_only(monkeypatch):
+    from monetization import settings, stripe_key_matches_mode
+    for prefix in ('sk_test_', 'rk_test_'):
+        assert stripe_key_matches_mode(prefix+'fixture',False)
+        assert not stripe_key_matches_mode(prefix+'fixture',True)
+    for prefix in ('sk_live_','rk_live_'):
+        assert stripe_key_matches_mode(prefix+'fixture',True)
+        assert not stripe_key_matches_mode(prefix+'fixture',False)
+    for invalid in ('pk_test_fixture','sk_org_live_fixture','whsec_fixture','rk_test_',''):
+        assert not stripe_key_matches_mode(invalid,False)
+        assert not stripe_key_matches_mode(invalid,True)
+    monkeypatch.setenv('STRIPE_SECRET_KEY','rk_test_fixture')
+    assert settings()['ready']
+    monkeypatch.setenv('STRIPE_SECRET_KEY','rk_live_fixture')
+    assert not settings()['ready']

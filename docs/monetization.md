@@ -45,7 +45,7 @@ Use RobCore's secret management or the ignored local `.env`. Public examples in
 | `PUBLIC_BASE_URL` | Canonical origin, default `http://127.0.0.1:8010`; HTTPS required in live mode |
 | `APP_SECRET` | At least 32 random characters; protects rate identities and initial activation derivation |
 | `PAYMENTS_MODE` | `test` by default, or explicit `live` |
-| `STRIPE_SECRET_KEY` | Matching `sk_test_…` / `sk_live_…` server key |
+| `STRIPE_SECRET_KEY` | Matching `rk_test_…` / `rk_live_…` (recommended, Checkout Sessions: Write only) or `sk_test_…` / `sk_live_…` server key. No refunds or payout write permission needed. |
 | `STRIPE_WEBHOOK_SECRET` | Actual endpoint signing secret |
 | `LIVE_PAYMENTS_ENABLED` | Must explicitly be `true` for real purchases |
 | `SMTP_HOST`, `SMTP_PORT` | SMTP relay for automatic purchase recovery and legacy email links; default port 587 |
