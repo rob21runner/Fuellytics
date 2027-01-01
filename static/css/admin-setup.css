@@ -19,3 +19,5 @@
 .ticket-fields legend{font-weight:600;font-size:.83rem}.ticket-fields label{display:flex;align-items:flex-start;gap:8px;padding:7px 0;font-size:.83rem;overflow-wrap:anywhere}
 .ticket-fields input{margin-top:3px;flex-shrink:0;accent-color:#478d58;min-height:auto;width:auto}.ticket-actions{display:flex;gap:6px;flex-wrap:wrap}
 .ticket-code{display:grid;gap:8px;overflow-wrap:anywhere}.ticket-code[hidden],.ticket-fields fieldset[hidden]{display:none}
+
+.ticket-feedback:empty{display:none}.ticket-feedback{font-size:.85rem;color:var(--admin-good)}.ticket-feedback[data-error=true]{color:var(--admin-bad)}

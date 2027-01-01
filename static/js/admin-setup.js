@@ -6,7 +6,7 @@
  const date=value=>value?new Date(value.endsWith('Z')||/[+-]\d{2}:\d{2}$/.test(value)?value:value+'Z').toLocaleString('fr-FR'):'Aucun événement';
  const set=(id,value)=>{$(id).textContent=value;};
  const checks=[['app_secret','APP_SECRET · clé interne ≥ 32 caractères'],['stripe_key','STRIPE_SECRET_KEY · clé du mode choisi'],['webhook_secret','STRIPE_WEBHOOK_SECRET · signature du webhook'],['https','PUBLIC_BASE_URL · HTTPS'],['live_enabled','LIVE_PAYMENTS_ENABLED · activation réelle']];
- const api=async(path,body)=>{const response=await fetch(path,{cache:'no-store',method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const d=await response.json();if(!response.ok)throw new Error(typeof d.detail==='string'?d.detail:'Données momentanément indisponibles.');return d;};
+ const api=async(path,body)=>{const response=await fetch(path,{cache:'no-store',mode:'same-origin',referrerPolicy:'same-origin',method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const d=await response.json().catch(()=>null);if(!response.ok||!d)throw new Error(typeof d?.detail==='string'?d.detail:response.status===403?'Accès refusé. Rechargez l’administration depuis le domaine principal.':'Données momentanément indisponibles.');return d;};
  let pending=false;
  async function load(){
    if(pending)return;pending=true;$('setupRefresh').disabled=true;$('setupData').setAttribute('aria-busy','true');
@@ -89,26 +89,29 @@
          const actions=element('div',undefined,'ticket-actions'),issue=element('button',ticket.status==='issued'?'Réémettre un code':'Émettre un code','button primary-button');
          issue.type='submit';issue.disabled=!ticket.purchases.length;
          const close=element('button','Fermer le ticket','button');close.type='button';
-         const output=element('p',undefined,'ticket-code');output.hidden=true;
-         actions.append(issue,close);form.append(listPurchases,legacy,evidence,verify,actions,output);card.append(form);
+         const output=element('div',undefined,'ticket-code');output.hidden=true;
+         const feedback=element('p',undefined,'ticket-feedback');feedback.setAttribute('role','status');
+         const notify=(message,error=false)=>{feedback.textContent=message;feedback.dataset.error=String(error);};
+         const busy=value=>{issue.disabled=value||!ticket.purchases.length;close.disabled=value;form.setAttribute('aria-busy',String(value));};
+         actions.append(issue,close);form.append(listPurchases,legacy,evidence,verify,actions,feedback,output);card.append(form);
          form.onsubmit=async e=>{
            e.preventDefault();const p=form.querySelector('input[name="purchase-'+ticket.id+'"]:checked');
            const proof=form.querySelector('input[name="evidence-'+ticket.id+'"]:checked');
-           if(!p||!proof||!box.checked){set('ticketStatus','Sélectionnez un achat et confirmez la preuve vérifiée.');return;}
+           if(!p||!proof||!box.checked){notify('Sélectionnez un achat et confirmez la preuve vérifiée.',true);return;}
            if(!confirm('Émettre un code personnel valable 24 h ? Un ancien code pour cet achat sera invalidé.'))return;
-           issue.disabled=true;
+           busy(true);notify('Création du code…');
            try{
              const legacyDevice=form.querySelector('input[name="legacy-'+ticket.id+'"]:checked')?.value;
              const d=await api('/api/admin/setup/tickets/'+ticket.id+'/issue',{purchase_id:p.value,evidence:proof.value,confirmed:true,legacy_device_id:legacyDevice||null});
              const code=element('code',d.code),copy=element('button','Copier','button');copy.type='button';
-             copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.textContent);set('ticketStatus','Code copié.');}catch{set('ticketStatus','Copiez le code affiché.');}};
+             copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.textContent);notify('Code copié.');}catch{notify('Copiez le code affiché.',true);}};
              output.replaceChildren(element('strong','À communiquer au client vérifié (24 h)'),code,copy);output.hidden=false;
-             heading.textContent='Code émis';issue.textContent='Réémettre un code';set('ticketStatus','Code créé. Communiquez-le manuellement au client, il ne sera plus affiché après actualisation.');
-           }catch(e){set('ticketStatus',e.message);}finally{issue.disabled=false;}
+             heading.textContent='Code émis';issue.textContent='Réémettre un code';notify('Code créé. Communiquez-le manuellement au client, il ne sera plus affiché après actualisation.');
+           }catch(e){notify(e.message,true);}finally{busy(false);}
          };
          close.onclick=async()=>{
            if(!confirm('Fermer ce ticket et invalider son code éventuel ?'))return;
-           close.disabled=true;try{await api('/api/admin/setup/tickets/'+ticket.id+'/close',{});await loadTickets();}catch(e){set('ticketStatus',e.message);close.disabled=false;}
+           busy(true);notify('Fermeture du ticket…');try{await api('/api/admin/setup/tickets/'+ticket.id+'/close',{});heading.textContent='Fermé';form.remove();set('ticketStatus','Ticket fermé.');}catch(e){notify(e.message,true);busy(false);}
          };
        }
        list.append(card);

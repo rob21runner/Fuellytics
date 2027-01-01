@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 from uuid import UUID
+from urllib.parse import urlsplit
 import secrets
 from pydantic import BaseModel, ConfigDict
 from typing import Literal
@@ -20,6 +21,20 @@ from routes.account import private, same_origin
 from routes.admin import check_admin
 
 router = APIRouter(prefix="/api/admin/setup", tags=["admin"])
+
+
+def ticket_origin(request: Request):
+    """Allow the canonical origin or the exact configured HTTPS admin alias.
+    Never accept null, arbitrary hosts, or an alias Origin on another host.
+    Authorization and payment-mode checks still apply to every ticket action.
+    """
+    host = request.url.hostname
+    aliases = {item.strip().lower() for item in os.getenv("PUBLIC_LEGACY_HOSTS", "").split(",") if item.strip()}
+    if (host in aliases and urlsplit(public_url()).scheme == "https"
+            and request.headers.get("origin") == f"https://{host}"
+            and request.headers.get("sec-fetch-site", "same-origin") == "same-origin"):
+        return
+    same_origin(request)
 
 
 def legacy_summary():
@@ -144,7 +159,7 @@ class ReviewInput(BaseModel):
 
 @router.post('/tickets/{reference}/issue')
 def issue(reference:UUID,data:ReviewInput,request:Request,response:Response,db:Session=Depends(get_db),admin=Depends(check_admin)):
-    same_origin(request);private(response)
+    ticket_origin(request);private(response)
     # Lock purchase before ticket everywhere (redeem, reissue, refund).
     order=db.scalar(select(Purchase).where(Purchase.id==str(data.purchase_id)).with_for_update())
     ticket=db.scalar(select(SupportTicket).where(SupportTicket.id==str(reference)).with_for_update())
@@ -181,7 +196,7 @@ def issue(reference:UUID,data:ReviewInput,request:Request,response:Response,db:S
 
 @router.post('/tickets/{reference}/close')
 def close_ticket(reference:UUID,request:Request,response:Response,db:Session=Depends(get_db),_=Depends(check_admin)):
-    same_origin(request);private(response)
+    ticket_origin(request);private(response)
     ticket=db.scalar(select(SupportTicket).where(SupportTicket.id==str(reference)).with_for_update())
     if not ticket or ticket.livemode!=settings()['livemode'] or ticket.status not in ('pending','issued'):
         raise HTTPException(404,'Ticket en cours introuvable.')

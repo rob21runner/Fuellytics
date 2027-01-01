@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {chromium}=require(path.resolve(__dirname,'../../RobCore/frontend/node_modules/playwright'));
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||path.resolve(__dirname,'../../RobCore/frontend/node_modules/playwright'));
 const origin=process.argv[2];
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch(process.env.PLAYWRIGHT_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_EXECUTABLE}:{});
  try{
   let i=0;
   for(const [width,height,theme] of [[1440,1000,'light'],[402,874,'dark'],[320,700,'light']]){
@@ -54,6 +54,10 @@ const origin=process.argv[2];
    const ticketCard=page.locator('.ticket-card').filter({hasText:ticket});
    await ticketCard.waitFor();await ticketCard.locator('input[name^=purchase]').check();
    await ticketCard.locator('input[value=verified_receipt]').check();await ticketCard.locator('input[type=checkbox]').check();
+   const issueRoute='**/api/admin/setup/tickets/'+ticket+'/issue';
+   await page.route(issueRoute,r=>r.fulfill({status:403,contentType:'application/json',body:JSON.stringify({detail:'Origine de la demande invalide.'})}),{times:1});
+   page.once('dialog',d=>d.accept());await ticketCard.getByRole('button',{name:'Émettre un code',exact:true}).click();
+   await ticketCard.locator('.ticket-feedback').getByText('Origine de la demande invalide.',{exact:true}).waitFor();
    page.once('dialog',d=>d.accept());await ticketCard.getByRole('button',{name:'Émettre un code',exact:true}).click();
    const codeNode=ticketCard.locator('.ticket-code code');await codeNode.waitFor({state:'visible'});const code=await codeNode.textContent();
    assert.match(code,/^[A-Za-z0-9_-]{43}$/);
@@ -68,6 +72,21 @@ const origin=process.argv[2];
    await restored.close();
    // Never capture the temporary support code in an image.
    await page.locator('#ticketRefresh').click();await page.locator('.ticket-card').filter({hasText:ticket}).getByText('Résolu',{exact:true}).waitFor();
+   if(i===1){
+     const closeResponse=await context.request.post(origin+'/account/support',{headers:{Origin:origin},data:{email:'local-only-'+i+'@example.test',reference:purchase,details:'QA clôture'}});
+     assert.equal(closeResponse.status(),201);
+     const closeId=(await closeResponse.json()).ticket_reference;
+     await page.locator('#ticketRefresh').click();
+     const closeCard=page.locator('.ticket-card').filter({hasText:closeId});
+     await closeCard.waitFor();
+     await page.route('**/api/admin/setup/tickets/'+closeId+'/close',r=>r.fulfill({status:403,contentType:'application/json',body:JSON.stringify({detail:'Accès refusé.'})}),{times:1});
+     page.once('dialog',d=>d.accept());await closeCard.getByRole('button',{name:'Fermer le ticket',exact:true}).click();
+     await closeCard.locator('.ticket-feedback').getByText('Accès refusé.',{exact:true}).waitFor();
+     page.once('dialog',d=>d.accept());await closeCard.getByRole('button',{name:'Fermer le ticket',exact:true}).click();
+     await closeCard.getByText('Fermé',{exact:true}).waitFor();
+     await page.locator('#ticketRefresh').click();await closeCard.getByText('Fermé',{exact:true}).waitFor();
+   }
+
    await page.locator('#setup').screenshot({path:'.private/admin-setup-'+width+'-'+theme+'.png'});
    assert.deepEqual(errors,[]);
    console.log(width,theme,'settings + support + admin OK');

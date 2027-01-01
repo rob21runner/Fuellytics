@@ -565,3 +565,26 @@ def test_parallel_email_purchase_recovery_consumes_token_once(database,monkeypat
     assert sorted(statuses)==[200,400]
     with Session(database) as db:
         assert db.scalar(select(func.count()).select_from(Device).where(Device.purchase_id==order.id,Device.revoked_at.is_(None)))==1
+
+def test_ticket_actions_on_configured_https_alias_only(database,monkeypatch):
+    buyer=client_for(database);order=start(buyer,database,monkeypatch)
+    assert deliver(buyer,event_for(order)).status_code==200
+    visitor=client_for(database)
+    ticket=visitor.post('/account/support',json={'email':'alice@example.com','reference':order.id}).json()
+    path='/api/admin/setup/tickets/'+ticket['ticket_reference']
+    auth=authorize_admin(visitor,monkeypatch)
+    monkeypatch.setenv('PUBLIC_BASE_URL','https://fuellytics.example')
+    monkeypatch.setenv('PUBLIC_LEGACY_HOSTS','fuellytics-v2.example')
+    alias={'Origin':'https://fuellytics-v2.example','Host':'fuellytics-v2.example','Sec-Fetch-Site':'same-origin'}
+    args={'purchase_id':order.id,'evidence':'verified_receipt','confirmed':True}
+    for bad in ({**alias,'Origin':'null'},{**alias,'Host':'fuellytics.example'},
+                {**alias,'Origin':'https://evil.example'},{**alias,'Sec-Fetch-Site':'cross-site'}):
+        assert visitor.post(path+'/issue',auth=auth,headers=bad,json=args).status_code==403
+        assert visitor.post(path+'/close',auth=auth,headers=bad,json={}).status_code==403
+    assert visitor.post(path+'/issue',headers=alias,json=args).status_code==401
+    result=visitor.post(path+'/issue',auth=auth,headers=alias,json=args)
+    assert result.status_code==200,result.text
+    assert visitor.post(path+'/close',auth=auth,headers=alias,json={}).json()=={'closed': True}
+    with Session(database) as db:
+        item=db.get(SupportTicket,ticket['ticket_reference'])
+        assert item.status=='closed' and item.code_hash is None

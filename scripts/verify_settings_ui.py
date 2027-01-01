@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import socket
+import signal
 import subprocess
 import sys
 import tempfile
@@ -48,7 +49,7 @@ def run():
              "ADMIN_WEBHOOK_URL":"","INFO_WEBHOOK_URL":"","ERRORS_WEBHOOK_URL":""}
         subprocess.run([sys.executable,"-m","alembic","upgrade","head"],cwd=ROOT,env=env,check=True)
         subprocess.run([sys.executable,__file__,"--seed"],cwd=ROOT,env=env,check=True)
-        with subprocess.Popen([sys.executable,"-m","uvicorn","main:app","--host","127.0.0.1","--port",str(port),"--lifespan","off","--log-level","error"],cwd=ROOT,env=env) as server:
+        with subprocess.Popen([sys.executable,"-m","uvicorn","main:app","--host","127.0.0.1","--port",str(port),"--lifespan","off","--log-level","error"],cwd=ROOT,env=env,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name=="nt" else 0) as server:
             try:
                 for _ in range(80):
                     try:
@@ -58,7 +59,11 @@ def run():
                 else:raise RuntimeError("QA service not available")
                 return subprocess.run(["node","scripts/verify_settings_ui.cjs",origin],cwd=ROOT,env=env).returncode
             finally:
-                server.terminate()
+                # Signal the isolated Windows QA process group, including the venv launcher child.
+                if os.name=="nt":
+                    server.send_signal(signal.CTRL_BREAK_EVENT)
+                else:
+                    server.terminate()
                 server.wait(timeout=10)
 
 
