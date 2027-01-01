@@ -5,7 +5,7 @@
  const money=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
  const date=value=>value?new Date(value.endsWith('Z')||/[+-]\d{2}:\d{2}$/.test(value)?value:value+'Z').toLocaleString('fr-FR'):'Aucun événement';
  const set=(id,value)=>{$(id).textContent=value;};
- const checks=[['app_secret','APP_SECRET · clé interne ≥ 32 caractères'],['stripe_key','STRIPE_SECRET_KEY · clé du mode choisi'],['webhook_secret','STRIPE_WEBHOOK_SECRET · signature du webhook'],['https','PUBLIC_BASE_URL · HTTPS'],['live_enabled','LIVE_PAYMENTS_ENABLED · activation réelle']];
+ const checks=[['app_secret','APP_SECRET · clé interne ≥ 32 caractères'],['stripe_key','STRIPE_SECRET_KEY · clé du mode choisi'],['webhook_secret','STRIPE_WEBHOOK_SECRET · signature du webhook'],['https','PUBLIC_BASE_URL · HTTPS'],['live_enabled','LIVE_PAYMENTS_ENABLED · activation réelle'],['legal_ready','Informations légales · configuration validée']];
  const api=async(path,body)=>{const response=await fetch(path,{cache:'no-store',mode:'same-origin',referrerPolicy:'same-origin',method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const d=await response.json().catch(()=>null);if(!response.ok||!d)throw new Error(typeof d?.detail==='string'?d.detail:response.status===403?'Accès refusé. Rechargez l’administration depuis le domaine principal.':'Données momentanément indisponibles.');return d;};
  let pending=false;
  async function load(){
@@ -18,7 +18,7 @@
      const list=$('setupChecks');list.replaceChildren();
      for(const [key,label] of checks){
        const row=document.createElement('li'),text=document.createElement('span'),chip=document.createElement('span');
-       text.textContent=label;chip.className='status-chip';chip.dataset.state=d.checks[key]?'ok':'warn';
+       text.textContent=key==='legal_ready'&&d.legal_missing?.length?label+' ('+d.legal_missing.join(', ')+')':label;chip.className='status-chip';chip.dataset.state=d.checks[key]?'ok':'warn';
        chip.textContent=d.checks[key]?'OK':(key==='live_enabled'&&d.payment_mode==='test'?'Désactivé (test)':'À faire');
        row.append(text,chip);list.append(row);
      }
@@ -54,7 +54,7 @@
  function choice(name,value,label){
    const node=element('label'),input=element('input');input.type='radio';input.name=name;input.value=value;node.append(input,document.createTextNode(' '+label));return node;
  }
- const statusLabel={pending:'À examiner',issued:'Code émis',used:'Résolu',superseded:'Remplacé',closed:'Fermé'};
+ const statusLabel={pending:'À examiner',issued:'Code émis',used:'Résolu',superseded:'Remplacé',closed:'Fermé',withdrawal_pending:'Rétractation à traiter',withdrawal_closed:'Rétractation traitée'};
  let ticketsLoading=false;
  async function loadTickets(){
    if(ticketsLoading)return;ticketsLoading=true;$('ticketRefresh').disabled=true;
@@ -67,7 +67,13 @@
        const ref=element('code',ticket.id,'ticket-reference');
        card.append(heading,meta,ref,element('p','Référence fournie : '+(ticket.reference||'Non renseignée'),'muted'));
        if(ticket.details)card.append(element('p',ticket.details,'muted'));
-       if(['pending','issued'].includes(ticket.status)){
+        if(ticket.status==='withdrawal_pending'){
+          card.append(element('p','Vérifiez la preuve d’achat, traitez le remboursement via Stripe et confirmez au client avant de clôturer. Aucun code de transfert ne peut être émis.'));
+          for(const p of ticket.purchases)card.append(element('p',p.reference+' · '+date(p.paid_at),'muted'));
+          const close=element('button','Marquer la rétractation traitée','button'),feedback=element('p',undefined,'ticket-feedback');close.type='button';feedback.setAttribute('role','status');card.append(close,feedback);
+          close.onclick=async()=>{if(!confirm('Confirmez-vous avoir traité cette demande et informé le client ?'))return;close.disabled=true;try{await api('/api/admin/setup/tickets/'+ticket.id+'/close',{});heading.textContent='Rétractation traitée';close.remove();feedback.textContent='Demande clôturée.';}catch(e){feedback.textContent=e.message;close.disabled=false;}};
+        }
+        if(['pending','issued'].includes(ticket.status)){
          const form=element('form',undefined,'ticket-fields'),listPurchases=element('fieldset');
          listPurchases.append(element('legend','Achat vérifié'));
          const selection=element('div');

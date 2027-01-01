@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, Request
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.orm import Session
 
 import billing
@@ -74,12 +74,12 @@ def setup(response: Response, db: Session = Depends(get_db), _=Depends(check_adm
     processed = db.scalar(select(func.max(PaymentEvent.processed_at)))
     return {
         "payment_mode": cfg["mode"], "checkout_ready": cfg["ready"], "recovery_ready": len(os.getenv("APP_SECRET",""))>=32, "automatic_recovery_ready": mail_ready(),
-        "public_url": public_url(), "webhook_url": public_url() + "/billing/webhook",
+        "legal_missing": __import__("legal").missing(), "public_url": public_url(), "webhook_url": public_url() + "/billing/webhook",
         "checks": {"app_secret": len(os.getenv("APP_SECRET", "")) >= 32,
                    "stripe_key": key.startswith(expected),
                    "webhook_secret": os.getenv("STRIPE_WEBHOOK_SECRET", "").startswith("whsec_"),
                    "https": public_url().startswith("https://"),
-                   "live_enabled": os.getenv("LIVE_PAYMENTS_ENABLED") == "true"},
+                   "live_enabled": os.getenv("LIVE_PAYMENTS_ENABLED") == "true", "legal_ready": __import__("legal").ready()},
         "purchases": {"paid": counts.get("paid", 0), "refunded": counts.get("refunded", 0),
                       "pending": counts.get("pending", 0), "active": active, "devices": devices,
                       "gross_active_cents": counts.get("paid", 0) * 200,
@@ -130,12 +130,12 @@ def customer(reference: UUID, response: Response, db: Session = Depends(get_db),
 def tickets(response:Response,db:Session=Depends(get_db),_=Depends(check_admin)):
     private(response)
     rows=db.scalars(select(SupportTicket).where(SupportTicket.livemode==settings()['livemode'])
-                    .order_by(SupportTicket.created_at.desc()).limit(50)).all()
+                    .order_by(case((SupportTicket.status=='withdrawal_pending',0),else_=1),SupportTicket.created_at.desc()).limit(50)).all()
     result=[]
     for item in rows:
         user=db.scalar(select(UserAccount).where(UserAccount.email==item.email))
         matching=[]
-        if user and item.status in ('pending','issued'):
+        if user and item.status in ('pending','issued','withdrawal_pending'):
             query=select(Purchase).where(Purchase.user_id==user.id,Purchase.livemode==item.livemode,Purchase.status=='paid')
             if item.reference and item.reference!=user.id:
                 query=query.where(Purchase.id==item.reference)
@@ -198,7 +198,7 @@ def issue(reference:UUID,data:ReviewInput,request:Request,response:Response,db:S
 def close_ticket(reference:UUID,request:Request,response:Response,db:Session=Depends(get_db),_=Depends(check_admin)):
     ticket_origin(request);private(response)
     ticket=db.scalar(select(SupportTicket).where(SupportTicket.id==str(reference)).with_for_update())
-    if not ticket or ticket.livemode!=settings()['livemode'] or ticket.status not in ('pending','issued'):
+    if not ticket or ticket.livemode!=settings()['livemode'] or ticket.status not in ('pending','issued','withdrawal_pending'):
         raise HTTPException(404,'Ticket en cours introuvable.')
-    ticket.status='closed';ticket.code_hash=None;db.commit()
+    ticket.status='withdrawal_closed' if ticket.status=='withdrawal_pending' else 'closed';ticket.code_hash=None;db.commit()
     return dict(closed=True)

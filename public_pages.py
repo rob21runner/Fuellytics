@@ -56,4 +56,7 @@ def public_header(path):
     return '<header class="public-header fuel-mobile-header">'+public_brand()+public_nav(path)+'</header>'
 
 def apply_public_chrome(html,path):
+    from legal import footer
+    if '<footer' in html and path != '/':
+        html = html.replace('</footer>', footer() + '</footer>', 1)
     return html.replace('<!-- FUEL_PUBLIC_HEADER -->',public_header(path)).replace('<!-- FUEL_MAP_NAV -->',public_nav(path,True)).replace('<!-- FUEL_MAP_BRAND -->',public_brand(True))

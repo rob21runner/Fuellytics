@@ -141,9 +141,9 @@ def test_payment_email_normalization_supports_international_domains():
 def test_loopback_checkout_returns_to_the_same_cookie_host(monkeypatch):
     monkeypatch.setenv('PUBLIC_BASE_URL','http://127.0.0.1:8010')
     calls=[];fake_stripe(monkeypatch,calls)
-    billing.stripe_checkout(SimpleNamespace(id=str(uuid4()),created_at=billing.now()),'http://localhost:8010')
+    billing.stripe_checkout(SimpleNamespace(id=str(uuid4()),created_at=billing.now(),legal_terms_version=None),'http://localhost:8010')
     assert calls[0]['data']['success_url'].startswith('http://localhost:8010/account')
-    billing.stripe_checkout(SimpleNamespace(id=str(uuid4()),created_at=billing.now()),'https://evil.example')
+    billing.stripe_checkout(SimpleNamespace(id=str(uuid4()),created_at=billing.now(),legal_terms_version=None),'https://evil.example')
     assert calls[1]['data']['success_url'].startswith('http://127.0.0.1:8010/account')
 
 
@@ -450,12 +450,21 @@ def test_legacy_entitlement_retained_independently_of_new_purchase(database,monk
     assert new.get('/monetization/status').json()['ad_free']
 
 
-def test_live_checkout_ready_without_smtp(monkeypatch):
+def test_live_checkout_requires_reviewed_legal_details_and_smtp(monkeypatch):
     monkeypatch.setenv('PUBLIC_BASE_URL','https://fuellytics.example')
     monkeypatch.setenv('PAYMENTS_MODE','live')
     monkeypatch.setenv('STRIPE_SECRET_KEY','sk_live_fixture')
     monkeypatch.setenv('LIVE_PAYMENTS_ENABLED','true')
     from monetization import settings
+    assert not settings()['ready']
+    import legal
+    for key in legal.FIELDS:monkeypatch.setenv(key, 'Test')
+    monkeypatch.setenv('LEGAL_MEDIATOR_URL','https://example.test/mediation')
+    monkeypatch.setenv('LEGAL_CONTACT_EMAIL','contact@example.test')
+    monkeypatch.setenv('LEGAL_REVIEWED_VERSION',legal.VERSION)
+    assert not settings()['ready']
+    monkeypatch.setenv('SMTP_HOST','smtp.example.test')
+    monkeypatch.setenv('MAIL_FROM','contact@example.test')
     assert settings()['ready']
 
 

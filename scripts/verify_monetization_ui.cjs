@@ -45,7 +45,7 @@ const origin=process.argv[2];
     await page.goto(origin+'/account',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>!document.getElementById('purchaseStatus').textContent.includes('Vérification'));
     if(premium)assert.match(await page.locator('#purchaseStatus').textContent(),/activé/);
-    else {assert.ok(await page.locator('#buyAdFree').isEnabled());assert.ok(await page.locator('#paymentMode').isVisible());}
+    else {assert.ok(await page.locator('#buyAdFree').isDisabled());await page.locator('#acceptSalesTerms').check();assert.ok(await page.locator('#buyAdFree').isEnabled());assert.ok(await page.locator('#paymentMode').isVisible());}
     assert.deepEqual(errors,[]);
     results.push({viewport,premium,server_verified:true,nonblocking_splash:true,bottom_banner_without_overlap:true,no_analytics_before_consent:true,privacy_reversible:true,errors});
     await context.close();

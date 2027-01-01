@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, BigInteger, Float, String, Boolean, ForeignKey, DateTime, JSON, UniqueConstraint, Index, CheckConstraint, text
+from sqlalchemy import Column, Integer, BigInteger, Float, String, Text, Boolean, ForeignKey, DateTime, JSON, UniqueConstraint, Index, CheckConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from db import Base
 from datetime import datetime, timezone
@@ -185,6 +185,9 @@ class Purchase(Base):
     paid_at = Column(DateTime(timezone=True))
     activation_consumed_at = Column(DateTime(timezone=True))
     single_device = Column(Boolean, nullable=False, default=True, server_default=text('true'))
+    legal_terms_version = Column(String(32))
+    legal_terms_html = Column(Text)
+    legal_receipt_sent_at = Column(DateTime(timezone=True))
     __table_args__ = (Index('ix_purchase_user_status','user_id','status'),)
 
 

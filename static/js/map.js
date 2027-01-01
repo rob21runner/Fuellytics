@@ -6,7 +6,7 @@ const map = L.map('map', { zoomControl:false, minZoom:6, preferCanvas:true, zoom
 window.FuelMapProvider.add(map);
 L.control.zoom({position:'topleft'}).addTo(map);
 map.attributionControl.addAttribution('Trajets : <a href="/about#routing">OSRM/FOSSGIS · IGN</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Corriger la carte</a>');
-map.attributionControl.addAttribution('<a href="/account">Sans pub · 2 €</a> · <a href="/about#privacy" data-privacy-settings>Confidentialité</a>');
+map.attributionControl.addAttribution('<a href="/account">Sans pub · 2 €</a> · <a href="/mentions-legales">Mentions légales</a> · <a href="/about#privacy" data-privacy-settings>Confidentialité</a>');
 map.attributionControl.addAttribution('<a href="/prix-carburant">Prix par ville</a>');
 
 function moveMap(center,zoom){

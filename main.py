@@ -14,7 +14,7 @@ load_dotenv(dotenv_path="./.env")
 from routes import stations, track, admin, recap, trips, account, cities, reports, push, sharing, admin_setup, advertising
 from db import engine, get_db
 from audience_counts import schedule as count_page
-from routes import audience, station_pages, adsense as adsense_routes
+from routes import audience, station_pages, adsense as adsense_routes, legal_pages
 from sqlalchemy.orm import Session
 from logger import log_status, log_info_start, log_error
 
@@ -41,7 +41,7 @@ async def private_account_responses(request,call_next):
     from monetization import public_url
     aliases = {host.strip().lower() for host in os.getenv("PUBLIC_LEGACY_HOSTS", "").split(",") if host.strip()}
     if (request.method in ("GET", "HEAD") and request.url.hostname in aliases
-            and (path in ("/", "/overview", "/about", "/sitemap.xml", "/robots.txt")
+            and (path in ("/", "/overview", "/about", "/mentions-legales", "/confidentialite", "/cgu", "/cgv", "/retractation", "/privacy", "/sitemap.xml", "/robots.txt")
                  or path.startswith(("/station/", "/station-service/", "/prix-carburant", "/sitemaps/")))):
         from urllib.parse import urlsplit
         canonical = public_url()
@@ -53,7 +53,7 @@ async def private_account_responses(request,call_next):
                          '/admin','/api/admin/','/price-notifications/')) or
             (path.startswith('/stations/') and path.endswith('/reports'))):
         account.private(response)
-    if not indexing_enabled() or (path not in ("/","/overview","/about") and not path.startswith(("/prix-carburant", "/station-service/"))):
+    if not indexing_enabled() or (path not in ("/","/overview","/about","/mentions-legales","/confidentialite","/cgu","/cgv") and not path.startswith(("/prix-carburant", "/station-service/"))):
         response.headers["X-Robots-Tag"]="noindex, nofollow"
     return response
 
@@ -79,6 +79,7 @@ app.include_router(adsense_routes.router)
 app.include_router(recap.router)
 app.include_router(trips.router)
 app.include_router(account.router)
+app.include_router(legal_pages.router)
 app.include_router(reports.router)
 app.include_router(push.router)
 app.include_router(sharing.router)

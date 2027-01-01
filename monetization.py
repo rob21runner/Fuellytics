@@ -25,7 +25,8 @@ def settings():
     ready = (valid_origin and len(os.getenv('APP_SECRET', '')) >= 32 and mode in ('test','live')
              and key.startswith('sk_live_' if live else 'sk_test_') and os.getenv('STRIPE_WEBHOOK_SECRET','').startswith('whsec_'))
     if live:
-        ready = ready and origin.scheme == 'https' and os.getenv('LIVE_PAYMENTS_ENABLED') == 'true'
+        from legal import ready as legal_ready
+        ready = ready and origin.scheme == 'https' and os.getenv('LIVE_PAYMENTS_ENABLED') == 'true' and legal_ready() and mail_ready()
     return dict(mode=mode, ready=bool(ready), livemode=live)
 
 

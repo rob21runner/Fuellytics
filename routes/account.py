@@ -114,6 +114,9 @@ def ad_banner(request:Request,response:Response,db:Session=Depends(get_db)):
 def start_checkout(request:Request,request_key:str=Header(alias='Idempotency-Key'),db:Session=Depends(get_db)):
     same_origin(request)
     if not settings()['ready']:raise HTTPException(503,'Le paiement n’est pas encore configuré.')
+    from legal import VERSION
+    if settings()['livemode'] and request.headers.get('X-Legal-Terms-Version') != VERSION:
+        raise HTTPException(422,'Acceptez les conditions générales de vente avant de commander.')
     limit(request,db,'checkout',10)
     who=current(request,db)
     if who and who['ad_free']:raise HTTPException(409,'Cet appareil bénéficie déjà du sans publicité.')
@@ -122,8 +125,12 @@ def start_checkout(request:Request,request_key:str=Header(alias='Idempotency-Key
     raw=request.cookies.get(CHECKOUT_COOKIE) or secrets.token_urlsafe(32)
     if len(raw)>128:raise HTTPException(400,'Session de paiement invalide.')
     browser_hash=billing.digest(raw)
+    terms={}
+    if settings()['livemode']:
+        from routes.legal_pages import sales
+        terms=dict(legal_terms_version=VERSION,legal_terms_html=sales().body.decode('utf-8'))
     db.execute(billing.insert_for(db,Purchase).values(id=str(uuid4()),request_key=request_key,browser_hash=browser_hash,
-        status='pending',livemode=settings()['livemode'],created_at=billing.now(),single_device=True).on_conflict_do_nothing(index_elements=['request_key']))
+        status='pending',livemode=settings()['livemode'],created_at=billing.now(),single_device=True,**terms).on_conflict_do_nothing(index_elements=['request_key']))
     db.commit()
     order=db.scalar(select(Purchase).where(Purchase.request_key==request_key))
     if order.browser_hash!=browser_hash or order.livemode!=settings()['livemode']:raise HTTPException(403,'Cette demande appartient à un autre navigateur.')
@@ -189,6 +196,13 @@ async def stripe_webhook(request:Request,db:Session=Depends(get_db)):
         billing.fulfill(db,event);db.commit()
     except Exception:
         db.rollback();raise
+    # A payment remains fulfilled even when email delivery temporarily fails.
+    # Stripe retries the signed webhook; the per-order receipt timestamp prevents repeat sends.
+    from starlette.concurrency import run_in_threadpool
+    if event.get('type') in ('checkout.session.completed','checkout.session.async_payment_succeeded') and event.get('livemode') is True:
+        obj=event.get('data',{}).get('object',{})
+        if obj.get('payment_status')=='paid':
+            await run_in_threadpool(billing.deliver_contract,db.bind,obj.get('client_reference_id'),obj.get('id'),obj.get('payment_intent'))
     return dict(received=True)
 
 
@@ -315,6 +329,53 @@ def support_ticket(data:TicketInput,request:Request,response:Response,db:Session
         details=data.details.strip(),livemode=settings()['livemode'],status='pending',created_at=billing.now())
     db.add(ticket);db.commit()
     return dict(ticket_reference=ticket.id,message='Demande transmise à l’assistance. Gardez cette référence de ticket.')
+
+
+class WithdrawalInput(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    name:str=Field(min_length=1,max_length=120)
+    email:str=Field(min_length=3,max_length=320)
+    reference:UUID|None=None
+    purchase_date:str|None=Field(default=None,pattern=r'^\d{4}-\d{2}-\d{2}$')
+
+
+@router.post('/account/withdrawal',status_code=201)
+def withdraw(data:WithdrawalInput,request:Request,response:Response,request_key:str=Header(alias='Idempotency-Key'),db:Session=Depends(get_db)):
+    """Accept a declaration without requiring a login or proof; verify before any refund."""
+    from datetime import date
+    from email.message import EmailMessage
+    import logging
+    same_origin(request);private(response)
+    if not mail_ready():raise HTTPException(503,'Le formulaire est temporairement indisponible. Contactez le vendeur par e-mail ou courrier.')
+    try:
+        email=billing.normalize_email(data.email)
+        key=str(UUID(request_key))
+        if data.purchase_date:date.fromisoformat(data.purchase_date)
+        name=' '.join(data.name.split())
+        if not name:raise ValueError()
+    except (ValueError,UnicodeError):raise HTTPException(422,'Vérifiez votre nom, votre e-mail et la date.') from None
+    limit(request,db,'withdrawal-ip',8)
+    billing.rate_limit(db,'withdrawal-email',email,4)
+    details='Rétractation Sans Pub — '+name+' ; date indiquée : '+(data.purchase_date or 'non renseignée')
+    ref=str(data.reference) if data.reference else None
+    mode=settings()['livemode']
+    db.execute(billing.insert_for(db,SupportTicket).values(id=key,email=email,reference=ref,details=details,livemode=mode,status='withdrawal_pending',created_at=billing.now()).on_conflict_do_nothing(index_elements=['id']))
+    db.commit()
+    ticket=db.get(SupportTicket,key)
+    if not ticket or ticket.email!=email or ticket.reference!=ref or ticket.details!=details or ticket.livemode!=mode or ticket.status not in ('withdrawal_pending','withdrawal_closed'):
+        raise HTTPException(409,'Cette référence de demande est déjà utilisée.')
+    received=utc(ticket.created_at).isoformat()
+    message=EmailMessage()
+    message['Subject']='Fuellytics — accusé de rétractation'
+    message['From']=os.environ['MAIL_FROM'];message['To']=email
+    message.set_content('Votre déclaration de rétractation pour Fuellytics Sans Pub a été enregistrée.\nDate et heure : '+received+'\nRéférence : '+key+'\n'+details+'\nRéférence d’achat indiquée : '+(ref or 'non renseignée')+'\nLe remboursement sera traité après vérification de l’achat. Cet accusé ne confirme ni l’existence d’un achat ni son remboursement. Si vous n’êtes pas à l’origine de la demande, ignorez ce message.')
+    sent=False
+    try:
+        billing.send_service_mail(message)
+        sent=True
+    except Exception:
+        logging.getLogger(__name__).warning('Withdrawal acknowledgment delivery failed')
+    return dict(ticket_reference=key,received_at=received,email_sent=sent)
 
 
 class TransferInput(BaseModel):

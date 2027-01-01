@@ -15,6 +15,8 @@ async function setup(paymentResponse){
         fetch:async(url,options)=>{requests.push({url,options});return url==='/monetization/status'?Response.json(state):paymentResponse;}};
     vm.runInNewContext(source,sandbox);
     await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(get('buyAdFree').disabled,true);
+    get('acceptSalesTerms').checked=true;get('acceptSalesTerms').onchange();
     assert.equal(get('buyAdFree').disabled,false);
     await get('buyAdFree').onclick();
     return {get,requests,target};

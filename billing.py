@@ -190,6 +190,8 @@ def stripe_checkout(order,return_origin=None):
           'payment_intent_data[metadata][fuellytics_order_id]':order.id,
           'success_url':base+'/account?checkout=success&session_id={CHECKOUT_SESSION_ID}',
           'cancel_url':base+'/account?checkout=cancel'}
+    if order.legal_terms_version:
+        data['metadata[legal_terms_version]'] = order.legal_terms_version
     try:
         response=requests.post('https://api.stripe.com/v1/checkout/sessions',data=data,
             auth=(os.environ['STRIPE_SECRET_KEY'],''),headers={'Idempotency-Key':'fuellytics-'+order.id,'Stripe-Version':STRIPE_CHECKOUT_API_VERSION},timeout=(5,15),allow_redirects=False)
@@ -249,6 +251,8 @@ def fulfill(db,event):
         order=db.scalar(select(Purchase).where(Purchase.id==order_id).with_for_update())
         if not order or obj.get('client_reference_id')!=order.id or order.livemode!=event['livemode']:
             raise HTTPException(400,'Commande inconnue.')
+        if order.legal_terms_version and obj.get('metadata',{}).get('legal_terms_version')!=order.legal_terms_version:
+            raise HTTPException(400,'Version contractuelle incompatible.')
         session_id,payment_id=obj.get('id',''),obj.get('payment_intent','')
         if not isinstance(session_id,str) or not session_id.startswith('cs_') or not isinstance(payment_id,str) or not payment_id.startswith('pi_'):
             raise HTTPException(400,'Identifiants de paiement invalides.')
@@ -287,11 +291,38 @@ def fulfill(db,event):
                 if ent:ent.status='refunded'
 
 
+def deliver_contract(bind,order_id,session_id,payment_id):
+    """Retries on signed webhook redelivery without reversing confirmed payment."""
+    from sqlalchemy.orm import Session
+    with Session(bind) as db:
+        order=db.scalar(select(Purchase).where(Purchase.id==order_id,Purchase.stripe_session_id==session_id,Purchase.payment_id==payment_id,Purchase.livemode.is_(True)).with_for_update())
+        if not order or not order.legal_terms_html or order.legal_receipt_sent_at or order.status not in ('paid','refunded'):
+            return
+        user=db.get(UserAccount,order.user_id)
+        if not user:raise HTTPException(503,'Confirmation contractuelle temporairement indisponible.')
+        message=EmailMessage()
+        message['Subject']='Fuellytics — confirmation de votre achat Sans Pub'
+        message['From']=os.environ.get('MAIL_FROM','')
+        message['To']=user.email
+        message.set_content('Votre achat unique Fuellytics Sans Pub de 2 EUR TTC a été confirmé.\nRéférence : '+order.id+'\nDate et heure : '+utc(order.paid_at).isoformat()+'\nConditions acceptées : '+order.legal_terms_version+' (document joint).\nUn seul appareil actif. Retrouvez votre achat : '+public_url()+'/account\nPour vous rétracter : '+public_url()+'/retractation')
+        message.add_attachment(order.legal_terms_html.encode('utf-8'),maintype='text',subtype='html',filename='Fuellytics-CGV-'+order.legal_terms_version+'.html')
+        try:send_service_mail(message)
+        except Exception:
+            logging.getLogger(__name__).warning('Contract confirmation delivery failed')
+            raise HTTPException(503,'Confirmation contractuelle en attente.') from None
+        order.legal_receipt_sent_at=now()
+        db.commit()
+
+
 def send_magic(email,token):
     message=EmailMessage()
     message['Subject']='Votre accès Fuellytics Sans Pub'
     message['From']=os.environ['MAIL_FROM'];message['To']=email
     message.set_content('Retrouvez votre achat Sans Pub avec ce lien personnel à usage unique, valable 15 minutes :\n\n'+public_url()+'/account#magic='+token+'\n\nSi vous n’avez pas demandé ce lien, ignorez ce message.')
+    send_service_mail(message)
+
+
+def send_service_mail(message):
     context=ssl.create_default_context()
     smtp_class=smtplib.SMTP_SSL if os.getenv('SMTP_TLS_MODE','starttls')=='ssl' else smtplib.SMTP
     kwargs={'context':context} if smtp_class is smtplib.SMTP_SSL else {}

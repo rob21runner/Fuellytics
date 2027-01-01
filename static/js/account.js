@@ -5,7 +5,7 @@
     try{if(!session)session=sessionStorage.getItem(pendingKey);else if(/^cs_[A-Za-z0-9_]+$/.test(session))sessionStorage.setItem(pendingKey,session);}catch{}
     if(session&&!/^cs_[A-Za-z0-9_]+$/.test(session))session=null;
     function clearPending(){session=null;try{sessionStorage.removeItem(pendingKey);}catch{}}
-    let paymentMode=null;
+    let paymentMode=null,checkoutReady=false;
     history.replaceState(null,'','/account');
     const $=id=>document.getElementById(id);
     async function readApiResponse(response,fallback='Demande momentanément indisponible. Réessayez.'){
@@ -27,11 +27,11 @@
     }
     async function load(){
         const state=await api('/monetization/status');
-        paymentMode=state.payment_mode;
+        paymentMode=state.payment_mode;checkoutReady=state.checkout_ready;
         $('accessBadge').textContent=state.ad_free?'Sans Pub actif':'Version gratuite';$('accessBadge').dataset.active=String(state.ad_free);
         $('supportIdentity').hidden=!state.account?.support_reference;
         $('supportId').textContent=state.account?.support_reference||'';
-        $('buyAdFree').hidden=state.ad_free||Boolean(session);$('buyAdFree').disabled=!state.checkout_ready||Boolean(session);
+        $('acceptSalesTerms').closest?.('.legal-consent')?.toggleAttribute('hidden',state.ad_free||Boolean(session));$('buyAdFree').hidden=state.ad_free||Boolean(session);$('buyAdFree').disabled=!checkoutReady||Boolean(session)||!$('acceptSalesTerms').checked;
         $('paymentMode').hidden=state.payment_mode!=='test'||!state.checkout_ready;
         $('purchaseStatus').textContent=state.ad_free?'Sans publicité activé sur cet appareil.':state.checkout_ready?'Paiement sécurisé · achat unique, sans abonnement.':'L’achat n’est pas encore disponible.';
         $('sendRecovery').disabled=!state.recovery_ready;
@@ -50,16 +50,18 @@
         return state;
     }
     $('copySupportId').onclick=async()=>{try{await navigator.clipboard.writeText($('supportId').textContent);$('purchaseStatus').textContent='Référence copiée.';}catch{$('purchaseStatus').textContent='Copiez la référence affichée.';}};
+    $('acceptSalesTerms').onchange=()=>{$('buyAdFree').disabled=!checkoutReady||Boolean(session)||!$('acceptSalesTerms').checked;};
     $('buyAdFree').onclick=async()=>{
+        if(!$('acceptSalesTerms').checked)return;
         $('buyAdFree').disabled=true;
         try{
-            const response=await fetch('/billing/checkout',{method:'POST',headers:{'Idempotency-Key':requestKey}});
+            const response=await fetch('/billing/checkout',{method:'POST',headers:{'Idempotency-Key':requestKey,'X-Legal-Terms-Version':'2027-01-01'}});
             const data=await readApiResponse(response,'Le paiement est momentanément indisponible. Réessayez.');
             if(data.activation_session_id){session=data.activation_session_id;try{sessionStorage.setItem(pendingKey,session);}catch{}await confirmPayment();return;}
             const url=new URL(data.url);if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com')throw new Error('Adresse de paiement invalide.');
             if(paymentMode==='test'||paymentMode==='live')window.trackEvent?.('checkoutStart',{mode:paymentMode});
             location.assign(url.href);
-        }catch(e){$('purchaseStatus').textContent=e.message;$('buyAdFree').disabled=false;}
+        }catch(e){$('purchaseStatus').textContent=e.message;$('buyAdFree').disabled=!checkoutReady||!$('acceptSalesTerms').checked;}
     };
     $('emailRecoveryForm').onsubmit=async event=>{
         event.preventDefault();$('sendEmailRecovery').disabled=true;
