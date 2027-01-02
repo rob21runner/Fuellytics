@@ -126,10 +126,10 @@ def structured_data(station, city, canonical, preferred):
          "url": url, "address": address, "geo": {"@type": "GeoCoordinates", "latitude": station.latitude,
          "longitude": station.longitude}, "brand": {"@type": "Brand", "name": station_name(station)}},
     ]}
-    trail = [{"@type": "ListItem", "position": 1, "name": "Prix par ville", "item": base + "/prix-carburant"}]
+    trail = [{"@type": "ListItem", "position": 1, "name": "France", "item": base + cities.FRANCE_HUB}]
     if city is not None:
         trail.append({"@type": "ListItem", "position": 2, "name": city.name,
-                      "item": base + cities.city_url(city, preferred)})
+                      "item": base + cities.directory_city_path(city)})
     trail.append({"@type": "ListItem", "position": len(trail) + 1, "name": station_name(station), "item": url})
     data["@graph"].append({"@type": "BreadcrumbList", "itemListElement": trail})
     return data
@@ -173,9 +173,9 @@ def public_station(request: Request, raw_id: str, slug: str | None = None, db: S
         description += f"{fuel_names}. "
     description += f"Disponibilité et dates des relevés officiels sur Fuellytics. Station {identifier}."
     city = station_city(station, db) if station.ville and station.cp else None
-    crumb = '<a href="/prix-carburant">Prix par ville</a>'
+    crumb = '<a href="/prix-carburant">France</a>'
     if city is not None:
-        crumb += f'<span aria-hidden="true">/</span><a href="{cities.city_url(city, preferred)}">{escape(city.name)}</a>'
+        crumb += f'<span aria-hidden="true">/</span><a href="{cities.directory_city_path(city)}">{escape(city.name)}</a>'
     crumb += f'<span aria-hidden="true">/</span><span aria-current="page">{escape(brand)}</span>'
     city_name = clean(station.ville)
     postcode = clean(station.cp)
@@ -203,6 +203,10 @@ def public_station(request: Request, raw_id: str, slug: str | None = None, db: S
             if city.fuels.get(fuel):
                 body += f'<a class="station-city-link" href="{cities.city_url(city, fuel)}">{DISPLAY_NAMES[fuel]} à {escape(city.name)}</a>'
         body += "</nav>"
+        neighbours = cities.nearby_station_links(station, city)
+        if neighbours:
+            body += '<h2>Autres stations proches</h2>' + cities.station_links(neighbours, preserve_order=True)
+        body += f'<p><a class="directory-entry" href="{cities.directory_city_path(city)}">Toutes les stations à {escape(city.name)}</a></p>'
     osm_brand = clean(station.brand_source).startswith("osm:")
     osm_location = clean(station.location_source) == "osm" or clean(station.location_source).startswith("manual:osm:")
     osm_credit = ' <a href="https://www.openstreetmap.org/copyright">Enseignes/positions : © contributeurs OpenStreetMap.</a>' if osm_brand or osm_location else ""

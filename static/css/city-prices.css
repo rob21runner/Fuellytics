@@ -99,3 +99,14 @@ h3 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
 }
 
 .city-station .station-detail-link{display:inline-flex;align-items:center;min-height:44px;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+
+/* Public geographic directory: accessible links, no JS required. */
+.directory-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13px;color:var(--city-muted);margin:0 0 16px}
+.directory-crumbs a,.directory-entry{display:inline-flex;align-items:center;min-height:44px}
+.directory-crumbs span[aria-current]{overflow-wrap:anywhere}
+.directory-towns{list-style:none;padding:0;display:grid;gap:14px}
+.directory-towns>li{padding:14px;border:1px solid var(--city-border);border-radius:12px;background:var(--city-surface)}
+.directory-towns h3 a{display:inline-flex;align-items:center;min-height:44px;font-size:1.04rem}
+.directory-towns p{margin:0 0 8px;color:var(--city-muted)}
+.city-links strong,.city-links small{overflow-wrap:anywhere}
+.city-links a:hover{background:var(--fuel-field,var(--city-background));border-radius:10px}

@@ -1,9 +1,10 @@
 """Server-rendered city prices based on the government station locality."""
-from collections import Counter
+from collections import Counter, defaultdict
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from html import escape
-from math import isfinite
+from math import asin, cos, isfinite, radians, sin, sqrt
 from pathlib import Path
 import re
 from statistics import median, mean
@@ -30,7 +31,7 @@ from models import Station, StationFuelCurrent
 from monetization import public_url
 from public_pages import metadata, public_header, indexing_enabled
 from station_opening import opening_status
-from station_seo import station_path, station_sitemap_paths
+from station_seo import clean, known_brand, station_path, station_sitemap_paths
 
 router = APIRouter(tags=["city prices"])
 PARIS = ZoneInfo("Europe/Paris")
@@ -45,6 +46,23 @@ def slug(value):
     return re.sub(r"[^a-z0-9]+", "-", ascii_text).strip("-")
 
 
+FRANCE_HUB = "/prix-carburant"
+DIRECTORY = FRANCE_HUB + "/france"
+UNKNOWN = "non-renseigne"
+
+
+@dataclass(frozen=True)
+class StationLink:
+    id: int
+    brand_name: str
+    ville: str
+    cp: str
+    adresse: str
+    region: str
+    latitude: float | None
+    longitude: float | None
+
+
 @dataclass
 class City:
     key: str
@@ -53,6 +71,8 @@ class City:
     names: Counter = field(default_factory=Counter)
     fuels: Counter = field(default_factory=Counter)
     localities: set = field(default_factory=set)
+    stations: dict = field(default_factory=dict)
+    region: str = ""
 
     @property
     def name(self):
@@ -69,26 +89,30 @@ class CityCatalog:
         self.at = -float("inf")
         self.by_slug = {}
         self.by_name = {}
+        self.geography = {}
 
     def read(self, db):
         with self.lock:
             if monotonic() - self.at < CATALOG_SECONDS:
                 return self.by_slug, self.by_name
             current = StationFuelCurrent
-            query = select(Station.ville, Station.cp, DEPARTMENT, current.fuel_type, func.count()).select_from(
+            query = select(Station.id, Station.brand_name, Station.ville, Station.cp, DEPARTMENT,
+                           Station.adresse, Station.region, Station.latitude, Station.longitude, current.fuel_type).select_from(
                 Station).outerjoin(current, and_(current.station_id == Station.id, current.is_sold.is_(True))).where(
-                    Station.ville.is_not(None), Station.cp.is_not(None)).group_by(
-                        Station.ville, Station.cp, DEPARTMENT, current.fuel_type)
+                    Station.ville.is_not(None), Station.cp.is_not(None)).order_by(Station.id)
+            # Current fuel has a unique station/fuel primary key. Avoid aggregate
+            # over full addresses and repeat only the bounded six rows per station.
             groups = {}
-            for name, postcode, department, fuel, count in db.execute(query):
+            for sid, brand, name, postcode, department, address, region, lat, lon, fuel in db.execute(query):
                 key = slug(name)
                 if not key or len(key) > 100 or not re.fullmatch(r"[0-9]{5}", postcode):
                     continue
                 city = groups.setdefault((key, slug(department)), City(key, department))
-                city.names[name.strip()] += count
+                city.names[name.strip()] += 1
                 city.localities.add((name, postcode, department))
+                city.stations.setdefault(sid, StationLink(sid, brand, name, postcode, address, region, lat, lon))
                 if fuel in FUELS:
-                    city.fuels[fuel] += count
+                    city.fuels[fuel] += 1
 
             by_slug, by_name = {}, {}
             for (key, _), city in sorted(groups.items()):
@@ -99,7 +123,24 @@ class CityCatalog:
                     suffix = slug(city.department) or city.postcodes[0]
                     city.canonical = key if len(cities) == 1 else f"{key}--{suffix}"
                     by_slug[city.canonical] = city
+            # Use only source geography; infer missing region from an unambiguous
+            # department already present in the same catalogue, never from IP/GPS.
+            region_by_department = defaultdict(dict)
+            for city in by_slug.values():
+                for station in city.stations.values():
+                    if slug(station.region or "") and slug(city.department):
+                        region_by_department[slug(city.department)][slug(station.region)] = clean(station.region)
+            geography = {}
+            for city in by_slug.values():
+                region_names = Counter(clean(station.region) for station in city.stations.values() if slug(station.region or ""))
+                known = region_by_department.get(slug(city.department), {})
+                city.region = region_names.most_common(1)[0][0] if region_names else (next(iter(known.values())) if len(known) == 1 else "")
+                rkey, dkey = slug(city.region) or UNKNOWN, slug(city.department) or UNKNOWN
+                region = geography.setdefault(rkey, {"label": city.region or "Région non renseignée", "departments": {}})
+                dept = region["departments"].setdefault(dkey, {"label": clean(city.department) or "Département non renseigné", "cities": []})
+                dept["cities"].append(city)
             self.by_slug, self.by_name = by_slug, by_name
+            self.geography = geography
             self.at = monotonic()
             return by_slug, by_name
 
@@ -123,10 +164,10 @@ def canonical_origin():
     return "http://127.0.0.1:8010"
 
 
-def render(title, description, body, canonical=None, indexable=True, status=200, city="", ad_markup=""):
+def render(title, description, body, canonical=None, indexable=True, status=200, city="", ad_markup="", structured=""):
     html = PAGE.substitute(
         title=escape(title), description=escape(description), body=body + ad_markup, city=escape(city), header=public_header("/prix-carburant"),
-        canonical=metadata(title,description,canonical_origin(),canonical) if canonical else "",
+        canonical=(metadata(title,description,canonical_origin(),canonical) + structured) if canonical else "",
         robots="" if indexable else '<meta name="robots" content="noindex,follow">'
     )
     if status == 200:
@@ -191,6 +232,7 @@ def search_cities(background: BackgroundTasks, q: str = Query("", max_length=90)
         matches.sort(key=lambda city: (-city.fuels[fuel], city.canonical))
         heading = "Villes à découvrir"
     body = ('<h1>Prix des carburants par ville</h1>' + search_form(q, fuel) +
+            (france_sections(catalog.geography) if not q else '<p><a href="/prix-carburant">Explorer les régions de France</a></p>') +
             f'<h2>{heading}</h2>' + choices(matches[:24], fuel, searched=bool(q)))
     if len(matches) > 24 and q:
         body += "<p>Précisez le nom ou le code postal pour affiner la recherche.</p>"
@@ -249,6 +291,193 @@ def price_row(station, status, fuel, rank):
         </li>"""
 
 
+def directory_city_path(city):
+    return f"{DIRECTORY}/ville/{city.canonical}"
+
+
+def region_path(key):
+    return f"{DIRECTORY}/region/{key}"
+
+
+def department_path(rkey, dkey):
+    return f"{DIRECTORY}/departement/{rkey}/{dkey}"
+
+
+def city_trail(city):
+    rkey, dkey = slug(city.region) or UNKNOWN, slug(city.department) or UNKNOWN
+    return [("France", FRANCE_HUB), (city.region or "Région non renseignée", region_path(rkey)),
+            (city.department or "Département non renseigné", department_path(rkey, dkey)),
+            (city.name, directory_city_path(city))]
+
+
+def breadcrumbs(trail, current):
+    parts = [f'<a href="{escape(path, quote=True)}">{escape(label)}</a>' for label, path in trail]
+    parts.append(f'<span aria-current="page">{escape(current)}</span>')
+    return '<nav class="directory-crumbs" aria-label="Fil d’Ariane">' + '<span aria-hidden="true">/</span>'.join(parts) + '</nav>'
+
+
+def listing(items):
+    return '<ul class="city-links">' + "".join(
+        f'<li><a href="{escape(path, quote=True)}"><strong>{escape(label)}</strong><small>{escape(detail)}</small></a></li>'
+        for path, label, detail in items
+    ) + '</ul>'
+
+
+def station_links(stations, preserve_order=False):
+    ordered = list(stations) if preserve_order else sorted(stations, key=lambda station: (slug(station.brand_name or ""), station.id))
+    return listing((station_path(station), clean(station.brand_name) if known_brand(station) else "Station-service",
+                    " · ".join(filter(None, (clean(station.adresse), clean(station.cp), clean(station.ville)))))
+                   for station in ordered)
+
+
+def nearby_station_links(station, city, limit=8):
+    # Prefer the same town, then real neighbours from the department snapshot.
+    # No extra SQL or remote routing requests for these editorial links.
+    local = [other for other in city.stations.values() if other.id != station.id]
+    if not usable_location(station.latitude, station.longitude):
+        return sorted(local, key=lambda other: other.id)[:limit]
+    lat, lon = radians(station.latitude), radians(station.longitude)
+
+    def distance(other):
+        if not usable_location(other.latitude, other.longitude):
+            return float("inf")
+        a, b = radians(other.latitude), radians(other.longitude)
+        h = sin((a-lat)/2)**2 + cos(lat)*cos(a)*sin((b-lon)/2)**2
+        return 12742 * asin(sqrt(min(1, max(0, h))))
+
+    local.sort(key=lambda other: (distance(other), other.id))
+    region = catalog.geography.get(slug(city.region) or UNKNOWN, {})
+    dept = region.get("departments", {}).get(slug(city.department) or UNKNOWN, {})
+    adjacent = [(distance(other), other.id, other) for town in dept.get("cities", []) if town.canonical != city.canonical
+                for other in town.stations.values() if other.id != station.id]
+    close = [other for km, _, other in sorted(adjacent) if km <= 25]
+    return (local + close)[:limit]
+
+
+def breadcrumb_schema(path, trail, current):
+    entries = [*trail, (current, path)]
+    data = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i, "name": label, "item": canonical_origin() + url}
+        for i, (label, url) in enumerate(entries, 1)
+    ]}
+    return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("<", "\\u003c") + '</script>'
+
+
+def directory_response(title, description, body, path, trail, current, indexable=True):
+    structured = breadcrumb_schema(path, trail, current)
+    return render(title + " | Fuellytics", description, breadcrumbs(trail, current) + body,
+                  path, indexable=indexable and indexing_enabled(), structured=structured)
+
+
+def city_has_fuels(city):
+    return any(city.fuels.get(fuel) for fuel in FUELS)
+
+
+def directory_paths(city_map, geography):
+    paths = []
+    for rkey, region in geography.items():
+        if rkey != UNKNOWN and any(city_has_fuels(city) for dept in region["departments"].values() for city in dept["cities"]):
+            paths.append(region_path(rkey))
+        for dkey, dept in region["departments"].items():
+            if rkey != UNKNOWN and dkey != UNKNOWN and any(city_has_fuels(city) for city in dept["cities"]):
+                paths.append(department_path(rkey, dkey))
+    paths.extend(directory_city_path(city) for city in city_map.values() if city_has_fuels(city))
+    return paths
+
+
+def location_counts(cities):
+    return f"{len(cities)} villes · {sum(len(city.stations) for city in cities)} stations"
+
+
+def france_sections(geography):
+    entries = []
+    for rkey, region in sorted(geography.items(), key=lambda item: (item[0] == UNKNOWN, item[0])):
+        towns = [city for dept in region["departments"].values() for city in dept["cities"]]
+        entries.append((region_path(rkey), region["label"], location_counts(towns)))
+    return ('<h2>Explorer la France par région</h2>'
+            '<p>Retrouvez les villes, stations-service et carburants par région et département.</p>'
+            + (listing(entries) if entries else '<p>Aucune région disponible pour le moment.</p>'))
+
+
+@router.get(DIRECTORY, include_in_schema=False)
+def france_directory():
+    # Keep one canonical national directory: the existing city-search page.
+    return RedirectResponse(FRANCE_HUB, status_code=301)
+
+
+@router.get(DIRECTORY + "/region/{region}", response_class=HTMLResponse)
+def region_directory(region: str = URLPath(max_length=180), db: Session = Depends(get_db)):
+    catalog.read(db)
+    key = slug(region)
+    data = catalog.geography.get(key)
+    if data is None:
+        return missing_city("Cette région ne figure pas dans le répertoire.")
+    path = region_path(key)
+    if region != key:
+        return RedirectResponse(path, status_code=301)
+    title = f"Prix des carburants : {data['label']}"
+    entries = [(department_path(key, dkey), dept["label"], location_counts(dept["cities"]))
+               for dkey, dept in sorted(data["departments"].items())]
+    cities = [city for dept in data["departments"].values() for city in dept["cities"]]
+    body = f'<h1>{escape(title)}</h1><p>{escape(location_counts(cities))}. Choisissez un département pour consulter les villes et leurs stations.</p>'
+    body += '<h2>Départements</h2>' + listing(entries)
+    body += '<h2>Villes et stations par département</h2><ul class="directory-towns">'
+    for dkey, dept in sorted(data["departments"].items()):
+        body += (f'<li><h3><a href="{department_path(key, dkey)}">{escape(dept["label"])}</a></h3>'
+                 + listing((directory_city_path(city), city.name, f"{len(city.stations)} stations")
+                           for city in sorted(dept["cities"], key=lambda city: city.canonical)) + '</li>')
+    body += '</ul>'
+    return directory_response(title, f"Consultez les départements, villes et stations de {data['label']}.", body, path,
+                              [("France", FRANCE_HUB)], data["label"], key != UNKNOWN and any(city_has_fuels(city) for city in cities))
+
+
+@router.get(DIRECTORY + "/departement/{region}/{department}", response_class=HTMLResponse)
+def department_directory(region: str = URLPath(max_length=180), department: str = URLPath(max_length=180),
+                         db: Session = Depends(get_db)):
+    catalog.read(db)
+    rkey, dkey = slug(region), slug(department)
+    parent = catalog.geography.get(rkey)
+    dept = parent["departments"].get(dkey) if parent else None
+    if dept is None:
+        return missing_city("Ce département ne figure pas dans le répertoire.")
+    path = department_path(rkey, dkey)
+    if (region, department) != (rkey, dkey):
+        return RedirectResponse(path, status_code=301)
+    towns = sorted(dept["cities"], key=lambda city: city.canonical)
+    title = f"Prix des carburants et stations : {dept['label']}"
+    body = f'<h1>{escape(title)}</h1><p>{escape(location_counts(towns))}. Retrouvez tous les carburants et les stations par commune.</p>'
+    body += '<h2>Villes et stations</h2><ul class="directory-towns">'
+    for city in towns:
+        body += (f'<li><h3><a href="{directory_city_path(city)}">{escape(city.name)}</a></h3>'
+                 f'<p>{escape(", ".join(city.postcodes[:4]))} · {len(city.stations)} stations</p>'
+                 + station_links(city.stations.values()) + '</li>')
+    body += '</ul>'
+    return directory_response(title, f"Liste des villes et stations-service de {dept['label']} ; comparez les prix et les carburants disponibles.",
+                              body, path, [("France", FRANCE_HUB), (parent["label"], region_path(rkey))],
+                              dept["label"], rkey != UNKNOWN and dkey != UNKNOWN and any(city_has_fuels(city) for city in towns))
+
+
+@router.get(DIRECTORY + "/ville/{name}", response_class=HTMLResponse)
+def city_directory(name: str = URLPath(max_length=180), db: Session = Depends(get_db)):
+    by_slug, _ = catalog.read(db)
+    canonical = "--".join(slug(part) for part in name.split("--"))
+    city = by_slug.get(canonical)
+    if city is None:
+        return missing_city("Cette ville ne figure pas dans le répertoire.")
+    path = directory_city_path(city)
+    if name != canonical:
+        return RedirectResponse(path, status_code=301)
+    title = f"Stations-service et carburants à {city.name}"
+    body = f'<h1>{escape(title)}</h1><p>{escape(" · ".join(filter(None, (city.department, ", ".join(city.postcodes)))))}. {len(city.stations)} stations répertoriées.</p>'
+    body += '<h2>Comparer les prix par carburant</h2>'
+    fuels = [(city_url(city, fuel), DISPLAY_NAMES[fuel], f"{city.fuels[fuel]} stations proposant ce carburant")
+             for fuel in FUELS if city.fuels.get(fuel)]
+    body += listing(fuels) if fuels else '<p>Aucun carburant déclaré pour le moment.</p>'
+    body += '<h2>Toutes les stations de la ville</h2>' + station_links(city.stations.values())
+    return directory_response(title, f"Retrouvez les stations-service de {city.name} et comparez les prix par carburant.",
+                              body, path, city_trail(city)[:-1], city.name, city_has_fuels(city))
+
+
 @router.get("/prix-carburant/{name}/{fuel}", response_class=HTMLResponse)
 def city_prices(request: Request, background: BackgroundTasks, name: str = URLPath(max_length=180), fuel: str = URLPath(max_length=8),
                 db: Session = Depends(get_db)):
@@ -295,7 +524,7 @@ def city_prices(request: Request, background: BackgroundTasks, name: str = URLPa
         if kind == code or kind in city.fuels:
             selected = ' aria-current="page"' if code == kind else ""
             fuel_links.append(f'<a href="{city_url(city, kind)}"{selected}>{DISPLAY_NAMES[kind]}</a>')
-    body = (f"<h1>{escape(title)}</h1><p class=\"city-department\">{escape(city.department)}</p>"
+    body = (breadcrumbs(city_trail(city), DISPLAY_NAMES[code]) + f"<h1>{escape(title)}</h1><p class=\"city-department\">{escape(city.department)}</p>"
             f'<nav class="city-fuels" aria-label="Carburants">{"".join(fuel_links)}</nav>'
             f'<a class="city-map" href="{escape(map_url(code, *center))}">Voir sur la carte</a>')
     if prices:
@@ -311,10 +540,12 @@ def city_prices(request: Request, background: BackgroundTasks, name: str = URLPa
         body += '<h2>Stations</h2><ul class="city-stations">' + "".join(
             price_row(station, status, code, rank) for rank, _, station, status in stations
         ) + "</ul>"
+    body += f'<p><a class="directory-entry" href="{directory_city_path(city)}">Tous les carburants et stations à {escape(city.name)}</a></p>'
     body += '<p class="city-source">Prix et disponibilités issus des données gouvernementales.</p>'
     count_page(background,db,"city")
     return render(f"{title} – Fuellytics", description, body, canonical, indexable=bool(stations), city=city.canonical,
-                  ad_markup=adsense.placement_markup(request, db, "city") if prices else "")
+                  ad_markup=adsense.placement_markup(request, db, "city") if prices else "",
+                  structured=breadcrumb_schema(canonical, city_trail(city), DISPLAY_NAMES[code]))
 
 
 @router.get("/prix-carburant/{name}/{fuel}/tendance")
@@ -336,6 +567,7 @@ SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 def sitemap_paths(db):
     city_map, _ = catalog.read(db)
     paths = ["/", "/overview", "/about", "/prix-carburant"]
+    paths.extend(directory_paths(city_map, catalog.geography))
     paths.extend(city_url(city, fuel) for city in city_map.values() for fuel in FUELS if city.fuels.get(fuel))
     paths.extend(station_sitemap_paths(db))
     return list(dict.fromkeys(paths))
