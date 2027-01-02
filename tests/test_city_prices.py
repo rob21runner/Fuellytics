@@ -180,3 +180,19 @@ def test_trend_excludes_future_timestamps_even_with_comparable_history(database)
 
     assert trend["periods"]["day"] == {"change": None, "stations": 0}
     assert trend["chart_stations"] == 0
+
+
+def test_discovery_cities_explain_ranking_and_station_counts(database, monkeypatch):
+    seed(database)
+    client = town_client(database, monkeypatch)
+    html = client.get("/prix-carburant").text
+    assert "Villes avec le plus de stations" in html
+    assert "nombre décroissant" in html and "ordre alphabétique" in html
+    section = html.split("Villes avec le plus de stations", 1)[1]
+    assert section.index("/prix-carburant/aix-en-provence/e10") < section.index("/prix-carburant/saint-denis--la-reunion/e10")
+    assert section.index("/prix-carburant/saint-denis--la-reunion/e10") < section.index("/prix-carburant/saint-denis--seine-saint-denis/e10")
+    assert "3 stations proposant E10" in section
+    assert "1 station proposant E10" in section
+    # The explicitly ranked section follows selected fuel, and search remains intact.
+    assert "stations proposant SP98" in client.get("/prix-carburant?fuel=sp98").text
+    assert client.get("/prix-carburant?q=13100").status_code == 200

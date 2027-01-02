@@ -38,8 +38,15 @@ h3 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
 .city-map { display: inline-flex; align-items: center; text-decoration: none; }
 .city-links,.city-stations { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .city-links { grid-template-columns: repeat(auto-fit,minmax(min(100%,225px),1fr)); }
-.city-links a { display: block; padding: 10px 12px; min-height: 58px; text-decoration: none; }
-.city-links li,.city-station,.city-summary > div {
+.city-links li { display:flex; min-width:0; }
+.city-links li > a {
+    flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center;
+    padding:10px 12px; min-height:58px; text-decoration:none;
+    background:var(--city-surface); border:1px solid var(--city-border);
+    border-radius:var(--fuel-radius,11px);
+    transition:background-color .15s,border-color .15s;
+}
+.city-station,.city-summary > div {
     background: var(--city-surface); border: 1px solid var(--city-border); border-radius: 11px;
 }
 .city-links small,.city-station small { display: block; color: var(--city-muted); }
@@ -109,4 +116,7 @@ h3 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
 .directory-towns h3 a{display:inline-flex;align-items:center;min-height:44px;font-size:1.04rem}
 .directory-towns p{margin:0 0 8px;color:var(--city-muted)}
 .city-links strong,.city-links small{overflow-wrap:anywhere}
-.city-links a:hover{background:var(--fuel-field,var(--city-background));border-radius:10px}
+.city-links li > a:hover{background:var(--fuel-field,var(--city-background));border-color:var(--city-accent)}
+.city-card-count{margin-top:5px;font-weight:600;line-height:1.35}
+.city-ranking-note{color:var(--city-muted);margin:0 0 12px}
+@media (prefers-reduced-motion:reduce){.city-links li > a{transition:none}}

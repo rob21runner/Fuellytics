@@ -199,13 +199,15 @@ def search_form(search="", fuel="E10"):
 def choices(cities, fuel, searched=False):
     items = []
     for city in cities:
+        count = city.fuels.get(fuel, 0)
+        coverage = f"{count} station{'s' if count != 1 else ''} proposant {DISPLAY_NAMES[fuel]}"
         codes = ", ".join(city.postcodes[:4])
         if len(city.postcodes) > 4:
             codes += "…"
         details = " · ".join(filter(None, (city.department, codes)))
         path = city_url(city, fuel) + ("#recherche" if searched else "")
         items.append(f'<li><a href="{path}"><strong>{escape(city.name)}</strong>'
-                     f'<small>{escape(details)}</small></a></li>')
+                     f'<small>{escape(details)}</small><small class="city-card-count">{escape(coverage)}</small></a></li>')
     return '<ul class="city-links">' + "".join(items) + "</ul>"
 
 
@@ -230,10 +232,11 @@ def search_cities(background: BackgroundTasks, q: str = Query("", max_length=90)
     else:
         matches = [city for city in canonical.values() if city.fuels.get(fuel)]
         matches.sort(key=lambda city: (-city.fuels[fuel], city.canonical))
-        heading = "Villes à découvrir"
+        heading = "Villes avec le plus de stations"
+    explanation = (f'<p class="city-ranking-note">Les {min(24, len(matches))} villes comptant le plus de stations proposant {escape(DISPLAY_NAMES[fuel])}, classées par nombre décroissant. En cas d’égalité, par ordre alphabétique.</p>' if not q and matches else "")
     body = ('<h1>Prix des carburants par ville</h1>' + search_form(q, fuel) +
             (france_sections(catalog.geography) if not q else '<p><a href="/prix-carburant">Explorer les régions de France</a></p>') +
-            f'<h2>{heading}</h2>' + choices(matches[:24], fuel, searched=bool(q)))
+            f'<h2>{heading}</h2>' + explanation + choices(matches[:24], fuel, searched=bool(q)))
     if len(matches) > 24 and q:
         body += "<p>Précisez le nom ou le code postal pour affiner la recherche.</p>"
     count_page(background,db,"city")
