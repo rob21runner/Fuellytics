@@ -564,13 +564,34 @@ def city_trend(response: Response, name: str = URLPath(max_length=180), fuel: st
 SITEMAP_LIMIT = 45000
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 
-def sitemap_paths(db):
-    city_map, _ = catalog.read(db)
-    paths = ["/", "/overview", "/about", "/prix-carburant"]
-    paths.extend(directory_paths(city_map, catalog.geography))
-    paths.extend(city_url(city, fuel) for city in city_map.values() for fuel in FUELS if city.fuels.get(fuel))
-    paths.extend(station_sitemap_paths(db))
+SITEMAP_CATEGORIES = ("pages", "villes", "stations")
+
+
+def sitemap_group(db, category):
+    if category == "stations":
+        paths = station_sitemap_paths(db)
+    elif category == "pages":
+        city_map, _ = catalog.read(db)
+        paths = ["/", "/overview", "/about", "/prix-carburant"]
+        paths.extend(directory_paths(city_map, catalog.geography))
+    elif category == "villes":
+        city_map, _ = catalog.read(db)
+        paths = [city_url(city, fuel) for city in city_map.values()
+                 for fuel in FUELS if city.fuels.get(fuel)]
+    else:
+        raise HTTPException(404, "Sitemap introuvable")
     return list(dict.fromkeys(paths))
+
+
+def sitemap_paths(db):
+    # Historical flat inventory kept for old paged sitemap URLs.
+    return list(dict.fromkeys(path for category in SITEMAP_CATEGORIES
+                              for path in sitemap_group(db, category)))
+
+
+def sitemap_filename(category, page=1):
+    return f"/sitemap-{category}{'' if page == 1 else f'-{page}'}.xml"
+
 
 def xml_response(root):
     return Response(ET.tostring(root, encoding="utf-8", xml_declaration=True), media_type="application/xml",
@@ -585,14 +606,32 @@ def sitemap_urls(paths):
 
 @router.get("/sitemap.xml", include_in_schema=False)
 def sitemap(db: Session = Depends(get_db)):
-    paths = sitemap_paths(db)
-    if len(paths) <= SITEMAP_LIMIT:
-        return sitemap_urls(paths)
+    # Stable URL already submitted to search engines. All child sitemaps
+    # are at the host root so their scope includes their public URLs.
     root = ET.Element("sitemapindex", xmlns=SITEMAP_NS)
     origin = canonical_origin()
-    for page in range((len(paths) + SITEMAP_LIMIT - 1) // SITEMAP_LIMIT):
-        ET.SubElement(ET.SubElement(root, "sitemap"), "loc").text = f"{origin}/sitemaps/places/{page + 1}.xml"
+    for category in SITEMAP_CATEGORIES:
+        count = len(sitemap_group(db, category))
+        for page in range(1, (count + SITEMAP_LIMIT - 1) // SITEMAP_LIMIT + 1):
+            ET.SubElement(ET.SubElement(root, "sitemap"), "loc").text = origin + sitemap_filename(category, page)
     return xml_response(root)
+
+
+@router.get("/sitemap-{name}.xml", include_in_schema=False)
+def category_sitemap(name: str = URLPath(max_length=32), db: Session = Depends(get_db)):
+    match = re.fullmatch(r"(pages|villes|stations)(?:-([1-9][0-9]{0,5}))?", name)
+    if not match:
+        raise HTTPException(404, "Sitemap introuvable")
+    category, suffix = match.groups()
+    page = int(suffix) if suffix else 1
+    if suffix and page == 1:
+        return RedirectResponse(sitemap_filename(category), status_code=301)
+    paths = sitemap_group(db, category)
+    start = (page - 1) * SITEMAP_LIMIT
+    if start >= len(paths):
+        raise HTTPException(404, "Sitemap introuvable")
+    return sitemap_urls(paths[start:start + SITEMAP_LIMIT])
+
 
 @router.get("/sitemaps/places/{page}.xml", include_in_schema=False)
 def sitemap_part(page: int, db: Session = Depends(get_db)):

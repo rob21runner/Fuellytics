@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 import json
 from xml.etree import ElementTree as ET
+from tests.sitemap_helpers import sitemap_urls
 
 from fastapi.testclient import TestClient
 from sqlalchemy import event, select
@@ -164,7 +165,7 @@ def test_station_canonical_redirects_404_and_legacy_links(database,monkeypatch):
 def test_station_noindex_and_sitemap_match_stable_eligibility(database,monkeypatch):
     paths=seed_stations(database)
     client=site_client(database,monkeypatch)
-    links=[n.text for n in ET.fromstring(client.get("/sitemap.xml").content).findall(".//{*}loc")]
+    links=sitemap_urls(client)
     stations={link for link in links if "/station-service/" in link}
     assert stations=={"https://fuel.example"+paths[i] for i in [1,2,5]}
     assert len(links)==len(set(links))

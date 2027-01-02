@@ -35,13 +35,16 @@ app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 @app.middleware('http')
 async def private_account_responses(request,call_next):
     path = request.url.path
+    sitemap_path = path == "/sitemap.xml" or bool(re.fullmatch(
+        r"/sitemap-(?:pages|villes|stations)(?:-[1-9][0-9]{0,5})?[.]xml", path
+    )) or bool(re.fullmatch(r"/sitemaps/places/[1-9][0-9]*[.]xml", path))
     # After an approved cutover, redirect only public GET/HEAD pages from
     # specifically configured former domains, preserving link/query semantics.
     # Never redirect payment webhooks, account or administrative endpoints.
     from monetization import public_url
     aliases = {host.strip().lower() for host in os.getenv("PUBLIC_LEGACY_HOSTS", "").split(",") if host.strip()}
     if (request.method in ("GET", "HEAD") and request.url.hostname in aliases
-            and (path in ("/", "/overview", "/about", "/mentions-legales", "/confidentialite", "/cgu", "/cgv", "/retractation", "/privacy", "/sitemap.xml", "/robots.txt")
+            and (sitemap_path or path in ("/", "/overview", "/about", "/mentions-legales", "/confidentialite", "/cgu", "/cgv", "/retractation", "/privacy", "/sitemap.xml", "/robots.txt")
                  or path.startswith(("/station/", "/station-service/", "/prix-carburant", "/sitemaps/")))):
         from urllib.parse import urlsplit
         canonical = public_url()
@@ -53,7 +56,7 @@ async def private_account_responses(request,call_next):
                          '/admin','/api/admin/','/price-notifications/')) or
             (path.startswith('/stations/') and path.endswith('/reports'))):
         account.private(response)
-    if not indexing_enabled() or (path not in ("/","/overview","/about","/mentions-legales","/confidentialite","/cgu","/cgv") and not path.startswith(("/prix-carburant", "/station-service/"))):
+    if not indexing_enabled() or (not sitemap_path and path not in ("/","/overview","/about","/mentions-legales","/confidentialite","/cgu","/cgv") and not path.startswith(("/prix-carburant", "/station-service/"))):
         response.headers["X-Robots-Tag"]="noindex, nofollow"
     return response
 

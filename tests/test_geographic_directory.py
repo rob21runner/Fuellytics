@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
+from tests.sitemap_helpers import sitemap_urls
 
 from sqlalchemy.orm import Session
 
@@ -46,7 +47,7 @@ def test_public_sitemap_is_linked_from_home_without_javascript(database, monkeyp
     paths = seed_stations(database)
     add_towns(database)
     client = site_client(database, monkeypatch)
-    sitemap = {urlsplit(node.text).path for node in ET.fromstring(client.get("/sitemap.xml").content).findall(".//{*}loc")}
+    sitemap = {urlsplit(url).path for url in sitemap_urls(client)}
     assert cities.FRANCE_HUB in sitemap and cities.DIRECTORY not in sitemap
     assert cities.region_path("provence-alpes-cote-d-azur") in sitemap
     assert cities.DIRECTORY + "/ville/saint-denis--la-reunion" in sitemap
@@ -104,3 +105,40 @@ def test_directory_404_canonical_and_indexing_switch(database, monkeypatch):
     monkeypatch.setenv("PUBLIC_INDEXING_ENABLED", "false")
     assert "noindex" in client.get(route).text
     assert "noindex" in client.get(route).headers["x-robots-tag"]
+
+
+def test_named_sitemap_index_is_disjoint_and_preserves_every_url(database, monkeypatch):
+    seed_stations(database)
+    add_towns(database)
+    client = site_client(database, monkeypatch)
+    index = client.get("/sitemap.xml")
+    assert index.status_code == 200 and "xml" in index.headers["content-type"]
+    assert "x-robots-tag" not in index.headers
+    children = [loc.text for loc in ET.fromstring(index.content).findall(".//{*}loc")]
+    assert children == ["https://fuel.example/sitemap-pages.xml", "https://fuel.example/sitemap-villes.xml",
+                        "https://fuel.example/sitemap-stations.xml"]
+    groups = {}
+    for category in cities.SITEMAP_CATEGORIES:
+        response = client.get(cities.sitemap_filename(category), headers={"Host": "spoof.example"})
+        assert response.status_code == 200 and "x-robots-tag" not in response.headers
+        assert "spoof.example" not in response.text
+        groups[category] = [loc.text for loc in ET.fromstring(response.content).findall(".//{*}loc")]
+    assert all("/station-service/" in url for url in groups["stations"])
+    assert all("/prix-carburant/" in url and "/france/" not in url for url in groups["villes"])
+    assert all("/station-service/" not in url for url in groups["pages"])
+    assert any("/france/region/" in url for url in groups["pages"])
+    urls = sum(groups.values(), [])
+    assert len(urls) == len(set(urls))
+    with Session(database) as db:
+        assert set(urls) == {"https://fuel.example" + path for path in cities.sitemap_paths(db)}
+    assert client.get("/sitemap-inconnu.xml").status_code == 404
+    assert client.get("/sitemap-stations-0.xml").status_code == 404
+    assert client.get("/sitemap-stations-999.xml").status_code == 404
+    assert client.get("/sitemap-stations-1.xml").headers["location"] == "/sitemap-stations.xml"
+    assert "Sitemap: https://fuel.example/sitemap.xml" in client.get("/robots.txt").text
+    monkeypatch.setattr(cities, "SITEMAP_LIMIT", 3)
+    children = [loc.text for loc in ET.fromstring(client.get("/sitemap.xml").content).findall(".//{*}loc")]
+    assert "https://fuel.example/sitemap-stations-2.xml" in children
+    assert set(sitemap_urls(client)) == set(urls)
+    monkeypatch.setenv("PUBLIC_INDEXING_ENABLED", "false")
+    assert "noindex" in client.get("/sitemap-pages.xml").headers["x-robots-tag"]

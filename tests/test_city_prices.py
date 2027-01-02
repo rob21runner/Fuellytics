@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from xml.etree import ElementTree as ET
+from tests.sitemap_helpers import sitemap_urls
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -115,7 +116,7 @@ def test_sitemap_and_noindex_for_fuel_not_sold(database, monkeypatch):
     with database.begin() as conn:
         conn.execute(update(StationFuelCurrent).where(StationFuelCurrent.fuel_type == "E85").values(is_sold=False))
     client = town_client(database, monkeypatch)
-    links = [node.text for node in ET.fromstring(client.get("/sitemap.xml").content).findall(".//{*}loc")]
+    links = sitemap_urls(client)
     assert "https://fuel.example/prix-carburant/aix-en-provence/e10" in links
     assert all(not link.endswith("/e85") for link in links)
     assert len(links) == len(set(links))

@@ -102,7 +102,7 @@ def test_old_public_host_redirects_without_webhook_redirect(site, monkeypatch):
     client, paths = site
     monkeypatch.setenv("PUBLIC_LEGACY_HOSTS","fuellytics-v2.robcorp.net")
     old="https://fuellytics-v2.robcorp.net"
-    for url in ("/?fuel=e10", paths[1], "/station/1/e10", "/sitemap.xml", "/robots.txt"):
+    for url in ("/?fuel=e10", paths[1], "/station/1/e10", "/sitemap.xml", "/sitemap-pages.xml", "/sitemap-villes.xml", "/sitemap-stations.xml", "/robots.txt"):
         result=client.get(old+url)
         assert result.status_code==308 and result.headers["location"]==DOMAIN+url
     assert client.post(old+"/billing/webhook",content=b"{}").status_code != 308
